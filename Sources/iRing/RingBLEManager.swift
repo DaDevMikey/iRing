@@ -679,7 +679,10 @@ extension RingBLEManager: CBPeripheralDelegate {
 
     private func updateRingAppearance(using value: String) {
         let normalized = value.lowercased()
-        if normalized.contains("silver") || normalized.contains("titanium white") {
+        if normalized.contains("gold") || normalized.contains("titanium gold") {
+            ringColor = "Titanium Gold"
+            ringImageName = "RingTitaniumGold.jpg"
+        } else if normalized.contains("silver") || normalized.contains("titanium white") {
             ringColor = "Titanium Silver"
             ringImageName = "RingTitaniumSilver"
         } else {
