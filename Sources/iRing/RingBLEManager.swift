@@ -171,6 +171,12 @@ final class RingBLEManager: NSObject, ObservableObject {
 
         guard bytes[0] == 0x0b, bytes[1] == 0x0b,
               [0x02, 0x03].contains(bytes[2] & 0x3f) else {
+            if bytes[0] == 0x0b, bytes[1] == 0x0b,
+               (bytes[2] & 0x3f) == 0x34, bytes.count >= 5, bytes[3] == 0x37 {
+                wearState = bytes[4] == 0x01 ? "On finger" : "Removed"
+                status = "Wear state: \(wearState)."
+                return
+            }
             status = "Received an unsupported ring frame; see Settings → Debug for its hex payload."
             return
         }
@@ -360,6 +366,7 @@ extension RingBLEManager: CBPeripheralDelegate {
         if value.count >= 3, value[0] == 0x01, value[1] == 0x01 {
             if value[2] == 0x41 {
                 parseIdentityStrings(from: value)
+                parseDeviceInfoTLV(from: value)
                 status = "SAP device information received."
             } else if value[2] == 0x43 {
                 sessionState = "SAP session acknowledged; configuring channels"
@@ -423,6 +430,37 @@ extension RingBLEManager: CBPeripheralDelegate {
                         (text.first == "Q" && text.count == 4 && text.dropFirst().allSatisfy { $0.isNumber }) {
                 modelNumber = text
             }
+        }
+    }
+
+    private func parseDeviceInfoTLV(from value: Data) {
+        guard value.count > 4 else { return }
+        var index = 4
+        while index + 1 < value.count {
+            let tag = value[index]
+            let length = Int(value[index + 1])
+            index += 2
+            guard length > 0, index + length <= value.count else { break }
+            let field = Data(value[index..<(index + length)])
+            let text = String(data: field, encoding: .utf8)?.trimmingCharacters(in: .controlCharacters)
+            if let text, !text.isEmpty {
+                switch tag {
+                case 0x02:
+                    deviceName = text
+                    ringModel = "Galaxy Ring"
+                case 0x03:
+                    modelNumber = text
+                case 0x05:
+                    firmwareRevision = text
+                case 0x0c:
+                    softwareRevision = text
+                case 0x0d:
+                    hardwareRevision = text
+                default:
+                    break
+                }
+            }
+            index += length
         }
     }
 
