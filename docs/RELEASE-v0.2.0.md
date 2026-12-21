@@ -28,7 +28,7 @@ When moving the ring from another phone, use Samsung's official Galaxy Wearable 
 
 ## Not included yet
 
-HealthKit/Apple Health integration, historical health synchronization, firmware updates, and Samsung-specific camera/alarm receivers are intentionally deferred. Heart-rate parsing remains in the protocol layer while the health model and permission flow are designed for a later release.
+Historical health synchronization, firmware installation, and Samsung-specific camera/alarm receivers remain deferred. This build now includes opt-in live heart-rate writes, but the installed signing profile must preserve the HealthKit entitlement.
 
 ## Troubleshooting
 
