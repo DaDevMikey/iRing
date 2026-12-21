@@ -8,6 +8,8 @@ final class RingBLEManager: NSObject, ObservableObject {
     private let writeUUID = CBUUID(string: "63e30bad-4206-4596-839f-e47cbf7a4b5d")
     private let batteryServiceUUID = CBUUID(string: "180f")
     private let batteryLevelUUID = CBUUID(string: "2a19")
+    private let heartRateServiceUUID = CBUUID(string: "180d")
+    private let heartRateMeasurementUUID = CBUUID(string: "2a37")
     private let deviceInformationUUID = CBUUID(string: "180a")
     private let manufacturerUUID = CBUUID(string: "2a29")
     private let modelNumberUUID = CBUUID(string: "2a24")
@@ -19,6 +21,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     @Published private(set) var isConnected = false
     @Published private(set) var isReady = false
     @Published private(set) var batteryLevel: Int?
+    @Published private(set) var heartRate: Int?
     @Published private(set) var deviceName = "Galaxy Ring"
     @Published private(set) var ringModel = "Galaxy Ring"
     @Published private(set) var ringColor = "Titanium Black"
@@ -106,6 +109,14 @@ final class RingBLEManager: NSObject, ObservableObject {
         }
         status = "Retrying ring notification subscription…"
         peripheral.setNotifyValue(true, for: notifyCharacteristic)
+    }
+
+    func refreshWearState() {
+        guard isReady else {
+            status = "Cannot refresh wear state until the ring session is ready."
+            return
+        }
+        write(Data([0x0b, 0x0b, 0x34]), description: "wear-state refresh")
     }
 
     func enableGestures() {
@@ -320,6 +331,12 @@ extension RingBLEManager: CBPeripheralDelegate {
             peripheral.readValue(for: characteristic)
         }
 
+        if service.uuid == heartRateServiceUUID,
+           let characteristic = characteristics.first(where: { $0.uuid == heartRateMeasurementUUID }),
+           characteristic.properties.contains(.notify) {
+            peripheral.setNotifyValue(true, for: characteristic)
+        }
+
         guard service.uuid == dataServiceUUID else { return }
         // Do not trust Samsung's TX/RX enum names. Match by actual properties.
         for characteristic in characteristics {
@@ -344,6 +361,12 @@ extension RingBLEManager: CBPeripheralDelegate {
         didUpdateNotificationStateFor characteristic: CBCharacteristic,
         error: Error?
     ) {
+        if characteristic.uuid == heartRateMeasurementUUID {
+            if error == nil, characteristic.isNotifying {
+                status = "Heart-rate notifications enabled."
+            }
+            return
+        }
         guard characteristic.uuid == notifyUUID else { return }
         guard error == nil, characteristic.isNotifying else {
             let detail = error?.localizedDescription ?? "the ring did not enable notifications"
@@ -368,6 +391,10 @@ extension RingBLEManager: CBPeripheralDelegate {
         }
         guard let value = characteristic.value else { return }
         lastRawLog = value.hexString
+        if characteristic.uuid == heartRateMeasurementUUID {
+            parseHeartRate(value)
+            return
+        }
         if characteristic.uuid != notifyUUID {
             handleStandardCharacteristicValue(characteristic, value: value)
             return
@@ -516,6 +543,18 @@ extension RingBLEManager: CBPeripheralDelegate {
         if characteristic.uuid == hardwareRevisionUUID { hardwareRevision = text }
         if characteristic.uuid == softwareRevisionUUID { softwareRevision = text }
         status = "Read device information: \(characteristic.uuid.uuidString)."
+    }
+
+    private func parseHeartRate(_ value: Data) {
+        guard let flags = value.first else { return }
+        if flags & 0x01 == 0 {
+            guard value.count >= 2 else { return }
+            heartRate = Int(value[1])
+        } else {
+            guard value.count >= 3 else { return }
+            heartRate = Int(value[1]) | (Int(value[2]) << 8)
+        }
+        status = "Heart rate updated to \(heartRate ?? 0) BPM."
     }
 
     private func updateRingAppearance(using value: String) {
