@@ -4,6 +4,14 @@ An experimental native iOS companion for the Samsung Galaxy Ring, built with Swi
 
 This project is for interoperability research. It is not affiliated with or endorsed by Samsung.
 
+## License and attribution
+
+iRing is licensed under the **GNU General Public License v3.0 or later**. If you distribute a modified build, the GPL requires you to provide the corresponding source under the same license and to preserve the license notices. Please read [LICENSE.txt](LICENSE.txt) and [NOTICE.md](NOTICE.md).
+
+Modified releases must clearly identify the changes and must not claim DaDevMikey's original work as someone else's. The project is provided without warranty; see sections 15 and 16 of the GPL for the warranty disclaimer and limitation of liability.
+
+The GPL generally requires source availability to recipients of distributed binaries; it does not necessarily require a private, undistributed modification to be published publicly. This repository's project policy asks public forks and releases to publish their modified source, but that policy cannot override mandatory local law or the GPL's permitted private-use rights.
+
 ## Current status
 
 Working:
