@@ -10,6 +10,7 @@ struct RingDeviceCandidate: Identifiable {
 
 final class RingBLEManager: NSObject, ObservableObject {
     private let dataServiceUUID = CBUUID(string: "00001b1b-0000-1000-8000-00805f9b34fb")
+    private let fotaServiceUUID = CBUUID(string: "00001b1a-0000-1000-8000-00805f9b34fb")
     private let notifyUUID = CBUUID(string: "797ae4e9-2e58-4fe8-b48d-b5c79599fb9b")
     private let writeUUID = CBUUID(string: "63e30bad-4206-4596-839f-e47cbf7a4b5d")
     private let batteryServiceUUID = CBUUID(string: "180f")
@@ -45,6 +46,9 @@ final class RingBLEManager: NSObject, ObservableObject {
     @Published private(set) var lastRawLog = "—"
     @Published private(set) var discoveredDevices: [RingDeviceCandidate] = []
     @Published private(set) var pairingRecoveryMessage: String?
+    @Published private(set) var fotaAvailable = false
+    @Published private(set) var fotaCharacteristics = "—"
+    @Published private(set) var softwareUpdateStatus = "Not checked"
     @Published var autoConnectEnabled: Bool {
         didSet { UserDefaults.standard.set(autoConnectEnabled, forKey: Self.autoConnectKey) }
     }
@@ -187,6 +191,20 @@ final class RingBLEManager: NSObject, ObservableObject {
             return
         }
         write(Data([0x0b, 0x0b, 0x34]), description: "wear-state refresh")
+    }
+
+    func checkForSoftwareUpdate() {
+        guard isConnected else {
+            softwareUpdateStatus = "Connect the ring before checking."
+            status = softwareUpdateStatus
+            return
+        }
+        if fotaAvailable {
+            softwareUpdateStatus = "FOTA service detected; update metadata is not exposed yet."
+        } else {
+            softwareUpdateStatus = "No FOTA service was exposed by this ring session."
+        }
+        status = softwareUpdateStatus
     }
 
     func enableGestures() {
@@ -392,6 +410,12 @@ extension RingBLEManager: CBPeripheralDelegate {
             return
         }
         discoveredServices = services.map(\.uuid.uuidString).joined(separator: ", ")
+        fotaAvailable = services.contains(where: { $0.uuid == fotaServiceUUID })
+        if fotaAvailable {
+            softwareUpdateStatus = "FOTA service discovered; transfer protocol not enabled."
+        } else {
+            softwareUpdateStatus = "FOTA service not exposed."
+        }
         for service in services {
             peripheral.discoverCharacteristics(nil, for: service)
         }
@@ -408,6 +432,14 @@ extension RingBLEManager: CBPeripheralDelegate {
         }
 
         let characteristics = service.characteristics ?? []
+
+        if service.uuid == fotaServiceUUID {
+            fotaAvailable = true
+            fotaCharacteristics = characteristics
+                .map { "\($0.uuid.uuidString) [\($0.properties)]" }
+                .joined(separator: ", ")
+            softwareUpdateStatus = "FOTA service discovered; transfer protocol not enabled."
+        }
 
         if service.uuid == batteryServiceUUID,
            let characteristic = characteristics.first(where: { $0.uuid == batteryLevelUUID }) {
