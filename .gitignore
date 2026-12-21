@@ -6,6 +6,8 @@ xtool/
 *.xcuserstate
 artifacts/
 Resources/AppIcon.png
+Resources/RingTitaniumBlack.png
+Resources/RingTitaniumSilver.png
 *.ipa
 *.xip
 *.tar.gz
