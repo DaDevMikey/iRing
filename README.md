@@ -47,6 +47,7 @@ Working:
 - Opt-in heart-rate writes to Apple Health from standard `180D/2A37` notifications
 - Tips section with pairing, proximity, heart-rate, and recovery guidance
 - Safe FOTA-service discovery and current-firmware/update-status reporting
+- Dedicated Samsung-style Tips page and software-update window
 - Consumer-style manager UI with protocol diagnostics under Settings → Debug
 
 Not included yet:
