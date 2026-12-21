@@ -29,6 +29,18 @@ If iLoader reports a signing or provisioning error, that is an Apple signing iss
 5. Approve the iOS Bluetooth/security prompts.
 6. Leave the ring near the iPhone while iRing discovers services and completes the SAP session.
 
+## Enable Apple Health heart rate
+
+After the ring reaches “Ready to use”:
+
+1. Open Ring settings.
+2. Under Apple Health, tap Authorize Apple Health.
+3. Allow iRing to write heart-rate data in the Apple Health prompt.
+4. Turn on Write heart rate.
+5. Wear the ring and wait for a live heart-rate notification.
+
+This release writes live heart-rate samples only. It does not import historical ring data, read existing Health data, or sync sleep, steps, SpO2, or stress.
+
 After the first successful selection, iRing stores the CoreBluetooth peripheral identifier locally and enables automatic reconnection by default. It first asks iOS for that known peripheral, then checks peripherals already connected to iOS that expose the ring DATA service. If neither is available, it waits for the user to scan; it never silently chooses an unknown nearby ring.
 
 ## Moving the ring to another phone
