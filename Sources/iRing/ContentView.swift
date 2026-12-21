@@ -16,6 +16,7 @@ struct ContentView: View {
                     ConnectionCard(manager: manager)
                     BatteryCard(manager: manager)
                     GestureCard(manager: manager)
+                    TipsCard()
                 }
                 .padding(.horizontal)
                 .padding(.top, 8)
@@ -261,6 +262,37 @@ private struct GestureCard: View {
     }
 }
 
+private struct TipsCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            CardTitle("Tips", systemImage: "lightbulb")
+            TipRow(icon: "dot.radiowaves.left.and.right", title: "Keep the ring nearby", detail: "Bluetooth setup and reconnect work best with the ring close to the iPhone.")
+            TipRow(icon: "battery.100.bolt", title: "Pair from the case", detail: "Put the ring in its charging case and open the lid when entering pairing mode.")
+            TipRow(icon: "heart.text.square", title: "For heart rate", detail: "Wear the ring snugly, authorize Apple Health in Settings, and enable Write heart rate.")
+            TipRow(icon: "arrow.triangle.2.circlepath", title: "If pairing fails", detail: "Use Prepare ring for pairing and complete Samsung's official reset flow before scanning again.")
+        }
+        .cardBackground()
+    }
+}
+
+private struct TipRow: View {
+    let icon: String
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(.blue)
+                .frame(width: 22)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(detail).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 private struct HeartRateCard: View {
     @ObservedObject var manager: RingBLEManager
 
@@ -337,6 +369,22 @@ private struct SettingsView: View {
                     Text("Apple Health")
                 } footer: {
                     Text("Only heart-rate samples are supported in this initial HealthKit integration. iRing writes only after you authorize Apple Health and enable this switch.")
+                }
+                Section {
+                    LabeledContent("Current firmware", value: unavailableValue(manager.firmwareRevision))
+                    LabeledContent("FOTA service", value: manager.fotaAvailable ? "Detected" : "Not exposed")
+                    Button {
+                        manager.checkForSoftwareUpdate()
+                    } label: {
+                        Label("Check for software updates", systemImage: "arrow.clockwise")
+                    }
+                    Text(manager.softwareUpdateStatus)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Software update")
+                } footer: {
+                    Text("iRing currently discovers the ring's FOTA service and reports the current firmware. It does not download, verify, install, or reboot for an update yet.")
                 }
                 Section {
                     NavigationLink {
