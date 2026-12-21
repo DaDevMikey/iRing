@@ -32,7 +32,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     @Published private(set) var deviceName = "Galaxy Ring"
     @Published private(set) var ringModel = "Galaxy Ring"
     @Published private(set) var ringColor = "Titanium Black"
-    @Published private(set) var ringImageName = "RingTitaniumBlack"
+    @Published private(set) var ringImageName = "RingTitaniumBlack.jpg"
     @Published private(set) var wearState = "Unknown"
     @Published private(set) var sessionState = "Not started"
     @Published private(set) var manufacturer = "—"
@@ -684,10 +684,10 @@ extension RingBLEManager: CBPeripheralDelegate {
             ringImageName = "RingTitaniumGold.jpg"
         } else if normalized.contains("silver") || normalized.contains("titanium white") {
             ringColor = "Titanium Silver"
-            ringImageName = "RingTitaniumSilver"
+            ringImageName = "RingTitaniumSilver.jpg"
         } else {
             ringColor = "Titanium Black"
-            ringImageName = "RingTitaniumBlack"
+            ringImageName = "RingTitaniumBlack.jpg"
         }
     }
 
