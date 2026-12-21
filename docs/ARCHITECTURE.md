@@ -79,4 +79,14 @@ Unrecognized frames are logged, not interpreted speculatively. The app deliberat
 
 CoreBluetooth and iOS own BLE pairing and encryption. iRing cannot directly delete an iOS bond or recover a stale bond in code. The safe recovery path is the official Samsung reset/pairing flow, followed by a fresh app scan.
 
-HealthKit is intentionally not wired in the first release. A future health layer must request explicit HealthKit permissions, map ring measurements to Apple Health types, and keep historical sync separate from the live BLE session.
+## HealthKit integration
+
+The first HealthKit integration is deliberately narrow:
+
+1. `RingBLEManager` receives a standard `180D/2A37` heart-rate notification.
+2. `ContentView` forwards the parsed BPM value to `HealthKitManager`.
+3. The user must authorize Apple Health and enable `Write heart rate` in Ring settings.
+4. `HealthKitManager` validates a 30–240 BPM range and writes an `HKQuantitySample` using counts/minute.
+5. Identical values within 30 seconds are ignored to avoid duplicate samples during reconnects or repeated notifications.
+
+The app requests only the heart-rate write type and does not read existing Health data or enable background delivery. Sleep, steps, SpO2, stress, and historical synchronization require additional confirmed protocol mappings before they should be exposed as HealthKit features.
