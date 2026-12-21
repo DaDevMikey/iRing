@@ -19,6 +19,10 @@ final class RingBLEManager: NSObject, ObservableObject {
     @Published private(set) var isConnected = false
     @Published private(set) var isReady = false
     @Published private(set) var batteryLevel: Int?
+    @Published private(set) var deviceName = "Galaxy Ring"
+    @Published private(set) var ringModel = "Galaxy Ring"
+    @Published private(set) var ringColor = "Titanium Black"
+    @Published private(set) var ringImageName = "RingTitaniumBlack"
     @Published private(set) var wearState = "Unknown"
     @Published private(set) var sessionState = "Not started"
     @Published private(set) var manufacturer = "—"
@@ -37,6 +41,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     private var writeCharacteristic: CBCharacteristic?
     private var standardBatteryCharacteristic: CBCharacteristic?
     private var lastPinchSequence: Data?
+    private var batteryRequestedAfterGestureEnable = false
 
     override init() {
         super.init()
@@ -131,7 +136,15 @@ final class RingBLEManager: NSObject, ObservableObject {
                 }
             case 0x40 where bytes.count > 4:
                 gesturesEnabled = bytes[4] == 0x01
-                status = gesturesEnabled ? "Gesture enable acknowledged." : "Gesture enable rejected."
+                if gesturesEnabled {
+                    status = "Gesture enable acknowledged; reading battery…"
+                    if batteryRequestedAfterGestureEnable {
+                        batteryRequestedAfterGestureEnable = false
+                        requestBattery()
+                    }
+                } else {
+                    status = "Gesture enable rejected."
+                }
             case 0x41 where bytes.count > 4, 0x01 where bytes.count == 3:
                 gesturesEnabled = false
                 status = "Gesture disable acknowledged."
@@ -142,21 +155,23 @@ final class RingBLEManager: NSObject, ObservableObject {
         }
 
         guard bytes[0] == 0x0b, bytes[1] == 0x0b,
-              (bytes[2] & 0xbf) == 0x02,
-              value.count >= 5,
-              (value.count - 3).isMultiple(of: 2) else {
-            status = "Received an unexpected frame."
+              (bytes[2] & 0xbf) == 0x02 else {
+            status = "Received an unrecognized ring frame; see Settings → Debug."
             return
         }
 
         var index = 3
+        var foundBattery = false
         while index + 1 < bytes.count {
             if bytes[index] == 0x05, bytes[index + 1] <= 100 {
                 batteryLevel = Int(bytes[index + 1])
-                status = "Battery updated to \(bytes[index + 1])%."
+                foundBattery = true
             }
             index += 2
         }
+        status = foundBattery
+            ? "Battery updated to \(batteryLevel ?? 0)%."
+            : "Battery response received without a percentage; see Settings → Debug."
     }
 }
 
@@ -190,6 +205,10 @@ extension RingBLEManager: CBCentralManagerDelegate {
         let advertisedName = (advertisementData[CBAdvertisementDataLocalNameKey] as? String)
             ?? peripheral.name
             ?? ""
+        if !advertisedName.isEmpty {
+            deviceName = advertisedName
+            updateRingAppearance(using: advertisedName)
+        }
         let looksLikeRing = advertisedName.localizedCaseInsensitiveContains("ring")
             || advertisedServices.contains(dataServiceUUID)
         guard looksLikeRing else {
@@ -209,6 +228,10 @@ extension RingBLEManager: CBCentralManagerDelegate {
         isReady = false
         sessionState = "BLE connected; awaiting protected characteristic access"
         status = "Connected; discovering services…"
+        if let name = peripheral.name, !name.isEmpty {
+            deviceName = name
+            updateRingAppearance(using: name)
+        }
         peripheral.delegate = self
         peripheral.discoverServices(nil)
     }
@@ -221,6 +244,7 @@ extension RingBLEManager: CBCentralManagerDelegate {
         notifyCharacteristic = nil
         writeCharacteristic = nil
         standardBatteryCharacteristic = nil
+        batteryRequestedAfterGestureEnable = false
         status = error.map { "Disconnected: \($0.localizedDescription)" } ?? "Disconnected"
     }
 }
@@ -293,8 +317,8 @@ extension RingBLEManager: CBPeripheralDelegate {
         }
         isReady = true
         sessionState = "DATA channel ready; SAP session not yet negotiated"
-        status = "Subscribed; requesting battery and enabling gestures…"
-        requestBattery()
+        status = "Subscribed; enabling gestures…"
+        batteryRequestedAfterGestureEnable = true
         enableGestures()
     }
 
@@ -324,11 +348,26 @@ extension RingBLEManager: CBPeripheralDelegate {
         let text = String(data: value, encoding: .utf8)?.trimmingCharacters(in: .controlCharacters)
             ?? value.map { String(format: "%02x", $0) }.joined(separator: " ")
         if characteristic.uuid == manufacturerUUID { manufacturer = text }
-        if characteristic.uuid == modelNumberUUID { modelNumber = text }
+        if characteristic.uuid == modelNumberUUID {
+            modelNumber = text
+            ringModel = text.isEmpty ? "Galaxy Ring" : text
+            updateRingAppearance(using: text)
+        }
         if characteristic.uuid == firmwareRevisionUUID { firmwareRevision = text }
         if characteristic.uuid == hardwareRevisionUUID { hardwareRevision = text }
         if characteristic.uuid == softwareRevisionUUID { softwareRevision = text }
         status = "Read device information: \(characteristic.uuid.uuidString)."
+    }
+
+    private func updateRingAppearance(using value: String) {
+        let normalized = value.lowercased()
+        if normalized.contains("silver") || normalized.contains("titanium white") {
+            ringColor = "Titanium Silver"
+            ringImageName = "RingTitaniumSilver"
+        } else {
+            ringColor = "Titanium Black"
+            ringImageName = "RingTitaniumBlack"
+        }
     }
 }
 
