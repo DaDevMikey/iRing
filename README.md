@@ -45,6 +45,7 @@ Working:
 - Device Information Service discovery for model and firmware fields
 - SAP hello/session negotiation and DATA-channel readiness
 - Opt-in heart-rate writes to Apple Health from standard `180D/2A37` notifications
+- Local heart-rate history and 24-hour health summaries without Apple Health
 - Tips section with pairing, proximity, heart-rate, and recovery guidance
 - Safe FOTA-service discovery and current-firmware/update-status reporting
 - Dedicated Samsung-style Tips page and software-update window
