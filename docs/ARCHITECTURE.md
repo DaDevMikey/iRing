@@ -90,3 +90,11 @@ The first HealthKit integration is deliberately narrow:
 5. Identical values within 30 seconds are ignored to avoid duplicate samples during reconnects or repeated notifications.
 
 The app requests only the heart-rate write type and does not read existing Health data or enable background delivery. Sleep, steps, SpO2, stress, and historical synchronization require additional confirmed protocol mappings before they should be exposed as HealthKit features.
+
+The signed app also requires `com.apple.developer.healthkit`. The repository declares it in `iRing.entitlements` and points xtool at that file through `entitlementsPath`. A sideloader must preserve the entitlement and use a provisioning profile whose App ID has HealthKit enabled; source configuration alone cannot grant the capability.
+
+## Firmware update boundary
+
+The ring may expose a Samsung FOTA service at `00001b1a-0000-1000-8000-00805f9b34fb`. iRing records whether that service and its characteristics were discovered and shows the current firmware revision when the Device Information Service exposes it. This is a safe discovery/status feature only.
+
+iRing does not currently send firmware metadata, image chunks, CRCs, installation commands, or reboot commands. Firmware updates are a high-risk operation: a future implementation needs a ring-specific capture, image provenance/signature requirements, transfer framing, interruption recovery, and a tested rollback path before enabling writes.
