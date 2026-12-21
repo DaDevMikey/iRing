@@ -3,6 +3,7 @@ import UIKit
 
 struct ContentView: View {
     @StateObject private var manager = RingBLEManager()
+    @StateObject private var healthKit = HealthKitManager()
     @State private var showingSettings = false
     @State private var showingSetup = false
     @Environment(\.scenePhase) private var scenePhase
@@ -31,7 +32,7 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showingSettings) {
-                SettingsView(manager: manager)
+                SettingsView(manager: manager, healthKit: healthKit)
             }
             .sheet(isPresented: $showingSetup) {
                 SetupView(manager: manager, firstLaunch: !manager.hasCompletedInitialSetup)
@@ -49,6 +50,9 @@ struct ContentView: View {
             }
             .onChange(of: manager.isReady) { ready in
                 if ready { showingSetup = false }
+            }
+            .onChange(of: manager.heartRate) { value in
+                if let value { healthKit.saveHeartRate(value) }
             }
         }
     }
@@ -279,6 +283,7 @@ private struct HeartRateCard: View {
 
 private struct SettingsView: View {
     @ObservedObject var manager: RingBLEManager
+    @ObservedObject var healthKit: HealthKitManager
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -306,6 +311,32 @@ private struct SettingsView: View {
                     Toggle("Reconnect automatically", isOn: $manager.autoConnectEnabled)
                     Button("Reconnect") { manager.scanAndConnect() }
                     Button("Disconnect", role: .destructive) { manager.disconnect() }
+                }
+                Section {
+                    if healthKit.isAvailable {
+                        if healthKit.isAuthorized {
+                            Toggle("Write heart rate", isOn: $healthKit.writeHeartRate)
+                        } else {
+                            Button("Authorize Apple Health") {
+                                healthKit.requestAuthorization()
+                            }
+                        }
+                        Text(healthKit.status)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        if let lastSavedAt = healthKit.lastSavedAt {
+                            Text("Last saved \(lastSavedAt.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("Apple Health is unavailable on this device.")
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Apple Health")
+                } footer: {
+                    Text("Only heart-rate samples are supported in this initial HealthKit integration. iRing writes only after you authorize Apple Health and enable this switch.")
                 }
                 Section {
                     NavigationLink {
