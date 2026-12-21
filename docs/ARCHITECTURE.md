@@ -11,7 +11,7 @@
 - Settings contains pairing preparation, reconnect/autoconnect controls, and a Debug screen.
 - Debug shows the last raw incoming packet, discovered services, session state, and standard Device Information values.
 - The home device hero uses local researcher-provided ring renders with a subtle floating animation; the Tips page explains supported pairing, battery, heart-rate, gesture, and connection behavior.
-- The Software Update window presents Samsung-style update status, current firmware, and auto-update preference UI while keeping FOTA writes disabled.
+- The Software Update window presents Samsung-style centered update status, current firmware, and auto-update preference UI while keeping FOTA writes disabled.
 
 `RingBLEManager.swift` is the CoreBluetooth and protocol layer:
 
@@ -94,6 +94,10 @@ The first HealthKit integration is deliberately narrow:
 The app requests only the heart-rate write type and does not read existing Health data or enable background delivery. Sleep, steps, SpO2, stress, and historical synchronization require additional confirmed protocol mappings before they should be exposed as HealthKit features.
 
 The signed app also requires `com.apple.developer.healthkit`. The repository declares it in `iRing.entitlements` and points xtool at that file through `entitlementsPath`. A sideloader must preserve the entitlement and use a provisioning profile whose App ID has HealthKit enabled; source configuration alone cannot grant the capability.
+
+## Local health data
+
+Every valid live heart-rate value received by the ring is also stored in iRing's local `LocalHealthStore`, independent of HealthKit authorization. The Health data page shows the latest value, a 24-hour average, sample count, current wear state, and the most recent samples. The history is capped at 5,000 samples in `UserDefaults` and can be cleared from the page. Clearing it does not change Apple Health.
 
 ## Firmware update boundary
 
