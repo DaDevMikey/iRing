@@ -14,6 +14,20 @@ The GPL generally requires source availability to recipients of distributed bina
 
 ## Current status
 
+## First release scope (v0.1.0)
+
+This first release is focused on reliable BLE setup and basic ring control. It does not include HealthKit, Apple Health writes, health-history synchronization, firmware updates, or automatic Samsung camera/alarm actions. Heart-rate parsing remains in the protocol layer for future testing, but health features are intentionally not part of the release UI.
+
+### Install from an IPA
+
+1. Build `xtool/iRing.ipa` using the command below, or obtain the IPA from the release page.
+2. Install it with a sideloader that supports your Apple ID and device. An Apple Developer signing identity or the sideloader's own signing flow is required; the IPA cannot be installed by copying it to the phone.
+3. If iOS asks for trust, open Settings → General → VPN & Device Management and trust the signing profile.
+4. Launch iRing and allow Bluetooth access.
+5. Tap Connect, put the ring in its charging case/pairing mode, select the ring from Nearby rings, and approve the Bluetooth pairing prompt.
+
+The app scans as a CoreBluetooth central. The ring may not appear in iOS Settings → Bluetooth, and that is expected.
+
 Working:
 
 - BLE discovery and encrypted bonding through CoreBluetooth
@@ -26,13 +40,14 @@ Working:
 - Device Information Service discovery for model and firmware fields
 - Consumer-style manager UI with protocol diagnostics under Settings → Debug
 
-Not implemented yet:
+Not included in v0.1.0:
 
 - Samsung app-layer session/SAP authentication beyond the BLE bond
-- Wear-state decoding
+- Apple Health / HealthKit integration
 - Health and sleep synchronization
 - Firmware update and device settings commands
-- Apple Health writes
+
+Wear-state frames and heart-rate parsing are retained as experimental protocol support, but are not presented as a supported health feature in this release.
 
 Unknown frames are logged rather than sent or interpreted speculatively.
 
@@ -50,7 +65,11 @@ The IPA is written to `xtool/iRing.ipa`.
 
 ## Ring pairing
 
-The ring must be reset from Galaxy Wearable before moving it from an Android phone to the iPhone. After reset, put the ring in its case, enable pairing mode, and connect from iRing. CoreBluetooth may not show the ring in iOS Bluetooth Settings; the app is the BLE central.
+To move the ring from an Android phone, use Galaxy Wearable on that phone to remove/reset the ring through Samsung's official flow. In iRing, Settings → Prepare ring for pairing disconnects the app and shows the steps. Then put the ring in its charging case, enable pairing mode, tap Connect in iRing, and select the ring from the scan results.
+
+iRing deliberately does not send an undocumented factory-reset opcode. CoreBluetooth also cannot erase the ring's bond from an iOS app, so a safe release must leave bond removal to Samsung's official pairing flow.
+
+If setup fails, make sure the ring is not still connected to another phone, repeat the official reset/pairing flow, and keep the case close to the iPhone while scanning.
 
 ## Protocol notes
 
