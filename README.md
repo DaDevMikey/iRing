@@ -1,6 +1,10 @@
 # iRing
 
-An experimental native iOS companion for the Samsung Galaxy Ring, built with SwiftUI, CoreBluetooth, SwiftPM, and [xtool](https://xtool.sh/) on Linux.
+![iRing repository banner](docs/banner.png)
+
+Native iOS companion for the Samsung Galaxy Ring, built with SwiftUI and CoreBluetooth and compiled on Linux with SwiftPM and [xtool](https://xtool.sh/).
+
+iRing gives an iPhone a direct, research-focused ring manager: guided BLE pairing, SAP session startup, battery and wear state, gestures, local health history, optional Apple Health heart-rate writes, and diagnostics for protocol work.
 
 This project is for interoperability research. It is not affiliated with or endorsed by Samsung.
 
@@ -11,8 +15,6 @@ iRing is licensed under the **GNU General Public License v3.0 or later**. If you
 Modified releases must clearly identify the changes and must not claim DaDevMikey's original work as someone else's. The project is provided without warranty; see sections 15 and 16 of the GPL for the warranty disclaimer and limitation of liability.
 
 The GPL generally requires source availability to recipients of distributed binaries; it does not necessarily require a private, undistributed modification to be published publicly. This repository's project policy asks public forks and releases to publish their modified source, but that policy cannot override mandatory local law or the GPL's permitted private-use rights.
-
-## Current status
 
 ## Current release scope
 
