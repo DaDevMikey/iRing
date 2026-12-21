@@ -149,14 +149,14 @@ final class RingBLEManager: NSObject, ObservableObject {
                 gesturesEnabled = false
                 status = "Gesture disable acknowledged."
             default:
-                status = "Received an unrecognized 0x16 frame."
+                status = "Received an unsupported gesture-channel frame; see Settings → Debug."
             }
             return
         }
 
         guard bytes[0] == 0x0b, bytes[1] == 0x0b,
               (bytes[2] & 0xbf) == 0x02 else {
-            status = "Received an unrecognized ring frame; see Settings → Debug."
+            status = "Received an unsupported ring frame; see Settings → Debug for its hex payload."
             return
         }
 
@@ -226,7 +226,7 @@ extension RingBLEManager: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         isConnected = true
         isReady = false
-        sessionState = "BLE connected; awaiting protected characteristic access"
+        sessionState = "BLE connected; SAP session not negotiated"
         status = "Connected; discovering services…"
         if let name = peripheral.name, !name.isEmpty {
             deviceName = name
@@ -316,7 +316,7 @@ extension RingBLEManager: CBPeripheralDelegate {
             return
         }
         isReady = true
-        sessionState = "DATA channel ready; SAP session not yet negotiated"
+        sessionState = "BLE DATA channel ready; SAP session not negotiated"
         status = "Subscribed; enabling gestures…"
         batteryRequestedAfterGestureEnable = true
         enableGestures()
