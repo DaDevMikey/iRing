@@ -45,6 +45,9 @@ final class RingBLEManager: NSObject, ObservableObject {
     @Published private(set) var lastRawLog = "—"
     @Published private(set) var discoveredDevices: [RingDeviceCandidate] = []
     @Published private(set) var pairingRecoveryMessage: String?
+    @Published var autoConnectEnabled: Bool {
+        didSet { UserDefaults.standard.set(autoConnectEnabled, forKey: Self.autoConnectKey) }
+    }
 
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
@@ -58,10 +61,30 @@ final class RingBLEManager: NSObject, ObservableObject {
     private var gestureEnableSent = false
     private var batteryRequestID = 0
     private var scanPeripherals: [UUID: CBPeripheral] = [:]
+    private var didStart = false
+    private var isAutoConnecting = false
+
+    private static let savedPeripheralKey = "iRing.savedPeripheralIdentifier"
+    private static let setupCompleteKey = "iRing.initialSetupComplete"
+    private static let autoConnectKey = "iRing.autoConnectEnabled"
 
     override init() {
+        autoConnectEnabled = UserDefaults.standard.object(forKey: Self.autoConnectKey) as? Bool ?? true
         super.init()
         central = CBCentralManager(delegate: self, queue: .main)
+    }
+
+    var hasCompletedInitialSetup: Bool {
+        UserDefaults.standard.bool(forKey: Self.setupCompleteKey)
+    }
+
+    func start() {
+        didStart = true
+        attemptAutoConnectIfPossible()
+    }
+
+    func appBecameActive() {
+        attemptAutoConnectIfPossible()
     }
 
     func scanAndConnect() {
@@ -92,11 +115,8 @@ final class RingBLEManager: NSObject, ObservableObject {
             status = "That ring is no longer available. Scan again."
             return
         }
-        central.stopScan()
-        self.peripheral = peripheral
-        peripheral.delegate = self
-        status = "Connecting to \(peripheral.name ?? "Galaxy Ring")…"
-        central.connect(peripheral)
+        remember(peripheral)
+        connect(to: peripheral)
     }
 
     func stopScanning() {
@@ -126,6 +146,8 @@ final class RingBLEManager: NSObject, ObservableObject {
     /// is sent here.
     func prepareForPairing() {
         disconnect()
+        UserDefaults.standard.removeObject(forKey: Self.savedPeripheralKey)
+        UserDefaults.standard.set(false, forKey: Self.setupCompleteKey)
         pairingRecoveryMessage = nil
         status = "Ready for pairing: place the ring in its charging case and use the official pairing flow."
     }
@@ -270,6 +292,7 @@ extension RingBLEManager: CBCentralManagerDelegate {
         switch central.state {
         case .poweredOn:
             status = "Bluetooth is ready."
+            if didStart { attemptAutoConnectIfPossible() }
         case .poweredOff:
             status = "Bluetooth is off."
         case .unauthorized:
@@ -322,6 +345,8 @@ extension RingBLEManager: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         pairingRecoveryMessage = nil
+        isAutoConnecting = false
+        remember(peripheral)
         isConnected = true
         isReady = false
         sessionState = "BLE connected; SAP session not negotiated"
@@ -629,6 +654,54 @@ extension RingBLEManager: CBPeripheralDelegate {
             ringColor = "Titanium Black"
             ringImageName = "RingTitaniumBlack"
         }
+    }
+
+    private func attemptAutoConnectIfPossible() {
+        guard didStart, autoConnectEnabled, central.state == .poweredOn,
+              !isConnected, !isAutoConnecting else { return }
+
+        if let saved = savedPeripheralIdentifier {
+            let peripherals = central.retrievePeripherals(withIdentifiers: [saved])
+            if let peripheral = peripherals.first {
+                isAutoConnecting = true
+                status = "Reconnecting to your ring…"
+                connect(to: peripheral)
+                return
+            }
+        }
+
+        let connected = central.retrieveConnectedPeripherals(withServices: [dataServiceUUID])
+        if let peripheral = connected.first {
+            isAutoConnecting = true
+            status = "Found an already-connected ring; starting iRing…"
+            remember(peripheral)
+            connect(to: peripheral)
+            return
+        }
+
+        if hasCompletedInitialSetup {
+            status = "Ring is not connected; tap Connect to scan."
+        } else {
+            status = "Welcome to iRing. Use Connect to set up your ring."
+        }
+    }
+
+    private var savedPeripheralIdentifier: UUID? {
+        guard let value = UserDefaults.standard.string(forKey: Self.savedPeripheralKey) else { return nil }
+        return UUID(uuidString: value)
+    }
+
+    private func remember(_ peripheral: CBPeripheral) {
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.savedPeripheralKey)
+        UserDefaults.standard.set(true, forKey: Self.setupCompleteKey)
+    }
+
+    private func connect(to peripheral: CBPeripheral) {
+        central.stopScan()
+        self.peripheral = peripheral
+        peripheral.delegate = self
+        status = "Connecting to \(peripheral.name ?? "Galaxy Ring")…"
+        central.connect(peripheral)
     }
 
     private func reportPairingError(_ error: Error?, prefix: String) {
