@@ -42,7 +42,7 @@ final class HealthKitManager: ObservableObject {
                 if self.isAuthorized {
                     self.status = "Authorized; enable heart-rate writes when ready."
                 } else {
-                    self.status = error.map { "Apple Health permission failed: \($0.localizedDescription)" }
+                    self.status = error.map { self.describe($0) }
                         ?? "Apple Health permission was not granted."
                 }
             }
@@ -83,10 +83,19 @@ final class HealthKitManager: ObservableObject {
                     self.lastSavedAt = now
                     self.status = "Saved \(beatsPerMinute) BPM to Apple Health."
                 } else {
-                    self.status = error.map { "Apple Health write failed: \($0.localizedDescription)" }
+                    self.status = error.map { self.describe($0) }
                         ?? "Apple Health write failed."
                 }
             }
         }
+    }
+
+    private func describe(_ error: Error) -> String {
+        let message = error.localizedDescription
+        if message.localizedCaseInsensitiveContains("com.apple.developer.healthkit")
+            || message.localizedCaseInsensitiveContains("entitlement") {
+            return "This build was signed without the HealthKit entitlement. Reinstall with a signing team/App ID that has HealthKit enabled."
+        }
+        return "Apple Health operation failed: \(message)"
     }
 }
