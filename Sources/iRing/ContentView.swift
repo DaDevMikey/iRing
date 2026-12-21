@@ -4,6 +4,7 @@ import UIKit
 struct ContentView: View {
     @StateObject private var manager = RingBLEManager()
     @StateObject private var healthKit = HealthKitManager()
+    @StateObject private var localHealth = LocalHealthStore()
     @State private var showingSettings = false
     @State private var showingSetup = false
     @State private var showingTips = false
@@ -17,6 +18,7 @@ struct ContentView: View {
                     ConnectionCard(manager: manager)
                     BatteryCard(manager: manager)
                     GestureCard(manager: manager)
+                    LocalHealthCard(manager: manager, store: localHealth)
                     TipsCard(showingTips: $showingTips)
                 }
                 .padding(.horizontal)
@@ -57,7 +59,10 @@ struct ContentView: View {
                 if ready { showingSetup = false }
             }
             .onChange(of: manager.heartRate) { value in
-                if let value { healthKit.saveHeartRate(value) }
+                if let value {
+                    localHealth.recordHeartRate(value)
+                    healthKit.saveHeartRate(value)
+                }
             }
         }
     }
@@ -292,6 +297,104 @@ private struct GestureCard: View {
     }
 }
 
+private struct LocalHealthCard: View {
+    @ObservedObject var manager: RingBLEManager
+    @ObservedObject var store: LocalHealthStore
+
+    var body: some View {
+        NavigationLink {
+            HealthDataView(manager: manager, store: store)
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    CardTitle("Health data", systemImage: "heart.text.square.fill")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(.secondary)
+                }
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(store.heartRateSamples.last.map { "\($0.beatsPerMinute) BPM" } ?? "—")
+                            .font(.title2.weight(.semibold))
+                        Text("Latest local heart rate")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text("\(store.heartRateSamples.count) samples")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Text("Stored on this iPhone. Apple Health is optional.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .cardBackground()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct HealthDataView: View {
+    @ObservedObject var manager: RingBLEManager
+    @ObservedObject var store: LocalHealthStore
+    @State private var showingClearConfirmation = false
+
+    private var lastDaySamples: [LocalHeartRateSample] {
+        let cutoff = Date().addingTimeInterval(-86_400)
+        return store.heartRateSamples.filter { $0.date >= cutoff }
+    }
+
+    private var average: Int? {
+        guard !lastDaySamples.isEmpty else { return nil }
+        return lastDaySamples.map(\.beatsPerMinute).reduce(0, +) / lastDaySamples.count
+    }
+
+    var body: some View {
+        List {
+            Section {
+                LabeledContent("Latest heart rate", value: store.heartRateSamples.last.map { "\($0.beatsPerMinute) BPM" } ?? "Not recorded")
+                LabeledContent("24-hour average", value: average.map { "\($0) BPM" } ?? "Not recorded")
+                LabeledContent("24-hour samples", value: "\(lastDaySamples.count)")
+                LabeledContent("Wear state", value: manager.wearState)
+            } header: {
+                Text("Local health data")
+            } footer: {
+                Text("These values come directly from the ring while iRing is connected. They stay on this iPhone and do not require Apple Health permission.")
+            }
+            Section("Recent heart-rate samples") {
+                if store.heartRateSamples.isEmpty {
+                    Text("No heart-rate samples recorded yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.heartRateSamples.suffix(30).reversed()) { sample in
+                        HStack {
+                            Image(systemName: "heart.fill")
+                                .foregroundStyle(.red)
+                            Text("\(sample.beatsPerMinute) BPM")
+                            Spacer()
+                            Text(sample.date.formatted(date: .abbreviated, time: .shortened))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section {
+                Button("Clear local health history", role: .destructive) {
+                    showingClearConfirmation = true
+                }
+            } footer: {
+                Text("Clearing local history does not remove anything from Apple Health.")
+            }
+        }
+        .navigationTitle("Health data")
+        .confirmationDialog("Clear local health history?", isPresented: $showingClearConfirmation, titleVisibility: .visible) {
+            Button("Clear history", role: .destructive) { store.clear() }
+        }
+    }
+}
+
 private struct TipsCard: View {
     @Binding var showingTips: Bool
 
@@ -422,7 +525,6 @@ private struct SoftwareUpdateView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isChecking = true
     @State private var showAutoUpdate = false
-    @State private var ringFloating = false
     @State private var resultMessage = "Checking for updates…"
 
     var body: some View {
@@ -442,26 +544,23 @@ private struct SoftwareUpdateView: View {
                                 )
                             )
                             .frame(width: 420, height: 420)
-                        RingRender(name: manager.ringImageName, size: 230)
-                            .offset(y: ringFloating ? -8 : 8)
+                        VStack(spacing: 14) {
+                            if isChecking {
+                                ProgressView()
+                                    .tint(.white)
+                                Text("Checking for updates…")
+                                    .font(.title3)
+                            } else {
+                                Text(resultMessage)
+                                    .font(.title2.weight(.semibold))
+                                    .multilineTextAlignment(.center)
+                                Text("Version: \(manager.firmwareRevision == "—" ? "Unknown" : manager.firmwareRevision)")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
-                    .frame(height: 390)
-                    if isChecking {
-                        ProgressView()
-                            .tint(.white)
-                            .padding(.bottom, 16)
-                        Text("Checking for updates…")
-                            .font(.title3)
-                    } else {
-                        Text(resultMessage)
-                            .font(.title2.weight(.semibold))
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal)
-                        Text("Version: \(manager.firmwareRevision == "—" ? "Unknown" : manager.firmwareRevision)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 14)
-                    }
+                    .frame(height: 420)
                     Spacer()
                     VStack(spacing: 12) {
                         Button("Check again") {
@@ -489,9 +588,6 @@ private struct SoftwareUpdateView: View {
             .onAppear {
                 manager.checkForSoftwareUpdate()
                 finishChecking()
-                withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
-                    ringFloating = true
-                }
             }
             .sheet(isPresented: $showAutoUpdate) {
                 AutoUpdateView()
