@@ -137,6 +137,11 @@ private struct SetupView: View {
                     Text(manager.status)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    if let recovery = manager.pairingRecoveryMessage {
+                        Label(recovery, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
                 }
             }
             .navigationTitle("Set up your ring")
