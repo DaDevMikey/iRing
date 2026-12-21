@@ -42,6 +42,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     private var standardBatteryCharacteristic: CBCharacteristic?
     private var lastPinchSequence: Data?
     private var batteryRequestedAfterGestureEnable = false
+    private var sapHandshakeSent = false
 
     override init() {
         super.init()
@@ -81,7 +82,10 @@ final class RingBLEManager: NSObject, ObservableObject {
             peripheral.readValue(for: characteristic)
             return
         }
-        write(Data([0x0b, 0x0b, 0x02]), description: "battery request")
+        // Channel 11 message 3 is the battery-sync request used by the ring's
+        // current firmware. Message 2 is a related settings request and may be
+        // silently ignored even though it has appeared in older captures.
+        write(Data([0x0b, 0x0b, 0x03]), description: "battery request")
     }
 
     func retryNotifications() {
@@ -137,6 +141,8 @@ final class RingBLEManager: NSObject, ObservableObject {
             case 0x40 where bytes.count > 4:
                 gesturesEnabled = bytes[4] == 0x01
                 if gesturesEnabled {
+                    isReady = true
+                    sessionState = "SAP session negotiated; DATA channel ready"
                     status = "Gesture enable acknowledged; reading battery…"
                     if batteryRequestedAfterGestureEnable {
                         batteryRequestedAfterGestureEnable = false
@@ -155,7 +161,7 @@ final class RingBLEManager: NSObject, ObservableObject {
         }
 
         guard bytes[0] == 0x0b, bytes[1] == 0x0b,
-              (bytes[2] & 0xbf) == 0x02 else {
+              [0x02, 0x03].contains(bytes[2] & 0x3f) else {
             status = "Received an unsupported ring frame; see Settings → Debug for its hex payload."
             return
         }
@@ -227,6 +233,7 @@ extension RingBLEManager: CBCentralManagerDelegate {
         isConnected = true
         isReady = false
         sessionState = "BLE connected; SAP session not negotiated"
+        sapHandshakeSent = false
         status = "Connected; discovering services…"
         if let name = peripheral.name, !name.isEmpty {
             deviceName = name
@@ -245,6 +252,7 @@ extension RingBLEManager: CBCentralManagerDelegate {
         writeCharacteristic = nil
         standardBatteryCharacteristic = nil
         batteryRequestedAfterGestureEnable = false
+        sapHandshakeSent = false
         status = error.map { "Disconnected: \($0.localizedDescription)" } ?? "Disconnected"
     }
 }
@@ -315,11 +323,9 @@ extension RingBLEManager: CBPeripheralDelegate {
             status = "Could not subscribe to ring notifications: \(detail)"
             return
         }
-        isReady = true
-        sessionState = "BLE DATA channel ready; SAP session not negotiated"
-        status = "Subscribed; enabling gestures…"
-        batteryRequestedAfterGestureEnable = true
-        enableGestures()
+        isReady = false
+        sessionState = "BLE DATA channel ready; waiting for SAP hello"
+        status = "Subscribed; waiting for SAP handshake…"
     }
 
     func peripheral(
@@ -332,11 +338,71 @@ extension RingBLEManager: CBPeripheralDelegate {
             return
         }
         guard let value = characteristic.value else { return }
+        lastRawLog = value.hexString
         if characteristic.uuid != notifyUUID {
             handleStandardCharacteristicValue(characteristic, value: value)
             return
         }
+        if value.first == 0xa7 {
+            handleSAPHello(value)
+            return
+        }
+        if value.count >= 3, value[0] == 0x01, value[1] == 0x01 {
+            if value[2] == 0x41 {
+                parseIdentityStrings(from: value)
+                status = "SAP device information received."
+            } else if value[2] == 0x43 {
+                sessionState = "SAP session acknowledged; configuring channels"
+                status = "SAP session acknowledgement received."
+            }
+            return
+        }
         handle(value)
+    }
+
+    private func handleSAPHello(_ value: Data) {
+        lastRawLog = value.hexString
+        parseIdentityStrings(from: value)
+        guard !sapHandshakeSent else { return }
+        sapHandshakeSent = true
+        sessionState = "SAP hello received; negotiating session"
+        status = "SAP hello received; sending identity and time sync…"
+
+        write(Self.sapIdentityAcknowledgement, description: "SAP identity acknowledgement")
+        scheduleSAPWrite(Self.sapTimeSync(), after: 0.12, description: "SAP time sync")
+        scheduleSAPWrite(Data([0x01, 0x01, 0x01, 0x04, 0x02, 0x05, 0x00, 0x10]),
+                         after: 0.24, description: "SAP session configuration")
+        scheduleSAPWrite(Data([0x01, 0x01, 0x02, 0x01, 0x01]),
+                         after: 0.36, description: "SAP channel configuration")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.50) { [weak self] in
+            guard let self, self.isConnected, self.sapHandshakeSent else { return }
+            self.sessionState = "SAP session negotiated; enabling gestures"
+            self.status = "SAP session negotiated; enabling gestures…"
+            self.batteryRequestedAfterGestureEnable = true
+            self.enableGestures()
+        }
+    }
+
+    private func scheduleSAPWrite(_ value: Data, after delay: TimeInterval, description: String) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.isConnected, self.sapHandshakeSent else { return }
+            self.write(value, description: description)
+        }
+    }
+
+    private func parseIdentityStrings(from value: Data) {
+        for text in value.printableASCIIStrings {
+            if text.localizedCaseInsensitiveContains("Samsung Electronics") {
+                manufacturer = text
+            } else if text.localizedCaseInsensitiveContains("Galaxy Ring") {
+                deviceName = text
+                ringModel = "Galaxy Ring"
+                updateRingAppearance(using: text)
+            } else if text.hasPrefix("SM-") ||
+                        (text.first == "Q" && text.count >= 4 && text.dropFirst().allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }) {
+                modelNumber = text
+            }
+        }
     }
 
     private func handleStandardCharacteristicValue(_ characteristic: CBCharacteristic, value: Data) {
@@ -374,5 +440,52 @@ extension RingBLEManager: CBPeripheralDelegate {
 private extension Data {
     var hexString: String {
         map { String(format: "%02x", $0) }.joined(separator: " ")
+    }
+
+    var printableASCIIStrings: [String] {
+        var strings: [String] = []
+        var current = ""
+        for byte in self {
+            if byte >= 0x20 && byte <= 0x7e {
+                current.append(Character(UnicodeScalar(byte)))
+            } else {
+                if current.count >= 4 { strings.append(current) }
+                current = ""
+            }
+        }
+        if current.count >= 4 { strings.append(current) }
+        return strings
+    }
+}
+
+private extension RingBLEManager {
+    static let sapIdentityAcknowledgement: Data = {
+        Data(hex: "a700010101012400f201d4030a53414d53554e47") + Data(repeating: 0, count: 147)
+    }()
+
+    static func sapTimeSync() -> Data {
+        let epoch = Data(String(Int(Date().timeIntervalSince1970)).utf8)
+        return Data([0x01, 0x01, 0x83, 0x01, 0x4f, 0x00, 0x02, 0x00, 0x03, 0x0a])
+            + epoch
+            + Data([0x04, 0x01, 0x40, 0x38, 0x05, 0x01])
+    }
+}
+
+private extension Data {
+    init(hex: String) {
+        self.init()
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            append(UInt8(hex: String(hex[index..<next])) ?? 0)
+            index = next
+        }
+    }
+}
+
+private extension UInt8 {
+    init?(hex: String) {
+        guard let value = UInt8(hex, radix: 16) else { return nil }
+        self = value
     }
 }
