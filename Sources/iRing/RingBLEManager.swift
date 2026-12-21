@@ -2,6 +2,12 @@ import CoreBluetooth
 import Foundation
 import Combine
 
+struct RingDeviceCandidate: Identifiable {
+    let id: UUID
+    let name: String
+    let rssi: Int
+}
+
 final class RingBLEManager: NSObject, ObservableObject {
     private let dataServiceUUID = CBUUID(string: "00001b1b-0000-1000-8000-00805f9b34fb")
     private let notifyUUID = CBUUID(string: "797ae4e9-2e58-4fe8-b48d-b5c79599fb9b")
@@ -37,6 +43,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     @Published private(set) var gesturesEnabled = false
     @Published private(set) var lastPinchTimestamp: Date?
     @Published private(set) var lastRawLog = "—"
+    @Published private(set) var discoveredDevices: [RingDeviceCandidate] = []
 
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
@@ -49,6 +56,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     private var sapControlAcknowledged = false
     private var gestureEnableSent = false
     private var batteryRequestID = 0
+    private var scanPeripherals: [UUID: CBPeripheral] = [:]
 
     override init() {
         super.init()
@@ -61,7 +69,9 @@ final class RingBLEManager: NSObject, ObservableObject {
             return
         }
 
-        disconnect()
+        disconnect(clearSelection: false)
+        discoveredDevices = []
+        scanPeripherals.removeAll()
         status = "Scanning for a Galaxy Ring…"
         central.scanForPeripherals(
             // The ring may expose the DATA service only after connection and
@@ -71,7 +81,30 @@ final class RingBLEManager: NSObject, ObservableObject {
         )
     }
 
-    func disconnect() {
+    func connect(to candidateID: UUID) {
+        guard central.state == .poweredOn else {
+            status = "Bluetooth is not powered on."
+            return
+        }
+        guard let peripheral = scanPeripherals[candidateID] else {
+            status = "That ring is no longer available. Scan again."
+            return
+        }
+        central.stopScan()
+        self.peripheral = peripheral
+        peripheral.delegate = self
+        status = "Connecting to \(peripheral.name ?? "Galaxy Ring")…"
+        central.connect(peripheral)
+    }
+
+    func stopScanning() {
+        central.stopScan()
+        if !discoveredDevices.isEmpty, !isConnected {
+            status = "Select a ring to continue."
+        }
+    }
+
+    func disconnect(clearSelection: Bool = true) {
         central.stopScan()
         if let peripheral {
             if gesturesEnabled { disableGestures() }
@@ -80,6 +113,18 @@ final class RingBLEManager: NSObject, ObservableObject {
         isReady = false
         status = "Disconnected"
         sessionState = "Not started"
+        if clearSelection {
+            discoveredDevices = []
+            scanPeripherals.removeAll()
+        }
+    }
+
+    /// Stops iRing's connection and gives the user the official, safe pairing steps.
+    /// CoreBluetooth cannot remove a ring bond, and no unverified destructive opcode
+    /// is sent here.
+    func prepareForPairing() {
+        disconnect()
+        status = "Ready for pairing: place the ring in its charging case and use the official pairing flow."
     }
 
     func requestBattery() {
@@ -258,11 +303,18 @@ extension RingBLEManager: CBCentralManagerDelegate {
             return
         }
 
-        central.stopScan()
-        self.peripheral = peripheral
-        peripheral.delegate = self
-        status = "Found \(advertisedName.isEmpty ? "unnamed ring" : advertisedName); connecting…"
-        central.connect(peripheral)
+        let candidate = RingDeviceCandidate(
+            id: peripheral.identifier,
+            name: advertisedName.isEmpty ? "Galaxy Ring" : advertisedName,
+            rssi: RSSI.intValue
+        )
+        scanPeripherals[peripheral.identifier] = peripheral
+        if let index = discoveredDevices.firstIndex(where: { $0.id == candidate.id }) {
+            discoveredDevices[index] = candidate
+        } else {
+            discoveredDevices.append(candidate)
+        }
+        status = "Found \(candidate.name). Select it to connect."
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
