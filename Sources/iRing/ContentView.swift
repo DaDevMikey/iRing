@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @StateObject private var manager = RingBLEManager()
@@ -41,12 +42,22 @@ private struct RingOverviewCard: View {
         VStack(spacing: 14) {
             ZStack {
                 Circle().fill(.thinMaterial).frame(width: 124, height: 124)
-                Image(systemName: "circle.dashed.inset.filled")
-                    .font(.system(size: 76, weight: .thin))
-                    .foregroundStyle(.primary)
+                if let image = UIImage(named: manager.ringImageName) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(Circle())
+                        .frame(width: 118, height: 118)
+                } else {
+                    Image(systemName: "circle.dashed.inset.filled")
+                        .font(.system(size: 76, weight: .thin))
+                }
             }
             VStack(spacing: 4) {
-                Text("Galaxy Ring").font(.title2.weight(.semibold))
+                Text(manager.ringModel).font(.title2.weight(.semibold))
+                Text(manager.ringColor)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 Text(manager.isReady ? "Connected" : "Not connected")
                     .font(.subheadline)
                     .foregroundStyle(manager.isReady ? .green : .secondary)
@@ -147,10 +158,13 @@ private struct SettingsView: View {
         NavigationStack {
             List {
                 Section("Ring") {
+                    LabeledContent("Device", value: manager.deviceName)
+                    LabeledContent("Model", value: manager.ringModel)
+                    LabeledContent("Color", value: manager.ringColor)
                     LabeledContent("Battery", value: manager.batteryLevel.map { "\($0)%" } ?? "Unknown")
                     LabeledContent("Wear state", value: manager.wearState)
-                    LabeledContent("Model", value: manager.modelNumber)
-                    LabeledContent("Firmware", value: manager.firmwareRevision)
+                    LabeledContent("Model number", value: unavailableValue(manager.modelNumber))
+                    LabeledContent("Firmware", value: unavailableValue(manager.firmwareRevision))
                 }
                 Section("Connection") {
                     Button("Reconnect") { manager.scanAndConnect() }
@@ -183,11 +197,11 @@ private struct DebugView: View {
                 Text(manager.status).font(.footnote).foregroundStyle(.secondary)
             }
             Section("Device information") {
-                LabeledContent("Manufacturer", value: manager.manufacturer)
-                LabeledContent("Model", value: manager.modelNumber)
-                LabeledContent("Firmware", value: manager.firmwareRevision)
-                LabeledContent("Hardware", value: manager.hardwareRevision)
-                LabeledContent("Software", value: manager.softwareRevision)
+                LabeledContent("Manufacturer", value: unavailableValue(manager.manufacturer))
+                LabeledContent("Model", value: unavailableValue(manager.modelNumber))
+                LabeledContent("Firmware", value: unavailableValue(manager.firmwareRevision))
+                LabeledContent("Hardware", value: unavailableValue(manager.hardwareRevision))
+                LabeledContent("Software", value: unavailableValue(manager.softwareRevision))
             }
             Section("Latest incoming packet") {
                 Text(manager.lastRawLog)
@@ -228,6 +242,10 @@ private extension View {
     func cardBackground() -> some View {
         padding(16).background(.background, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
+}
+
+private func unavailableValue(_ value: String) -> String {
+    value == "—" || value.isEmpty ? "Not exposed by the ring" : value
 }
 
 #Preview { ContentView() }
