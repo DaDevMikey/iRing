@@ -6,6 +6,8 @@ struct ContentView: View {
     @StateObject private var healthKit = HealthKitManager()
     @State private var showingSettings = false
     @State private var showingSetup = false
+    @State private var showingTips = false
+    @State private var showingSoftwareUpdate = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -16,7 +18,7 @@ struct ContentView: View {
                     ConnectionCard(manager: manager)
                     BatteryCard(manager: manager)
                     GestureCard(manager: manager)
-                    TipsCard()
+                    TipsCard(showingTips: $showingTips)
                 }
                 .padding(.horizontal)
                 .padding(.top, 8)
@@ -33,10 +35,16 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showingSettings) {
-                SettingsView(manager: manager, healthKit: healthKit)
+                SettingsView(manager: manager, healthKit: healthKit, showingSoftwareUpdate: $showingSoftwareUpdate)
             }
             .sheet(isPresented: $showingSetup) {
                 SetupView(manager: manager, firstLaunch: !manager.hasCompletedInitialSetup)
+            }
+            .sheet(isPresented: $showingTips) {
+                TipsView()
+            }
+            .sheet(isPresented: $showingSoftwareUpdate) {
+                SoftwareUpdateView(manager: manager)
             }
             .onAppear {
                 manager.start()
@@ -263,13 +271,30 @@ private struct GestureCard: View {
 }
 
 private struct TipsCard: View {
+    @Binding var showingTips: Bool
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            CardTitle("Tips", systemImage: "lightbulb")
-            TipRow(icon: "dot.radiowaves.left.and.right", title: "Keep the ring nearby", detail: "Bluetooth setup and reconnect work best with the ring close to the iPhone.")
-            TipRow(icon: "battery.100.bolt", title: "Pair from the case", detail: "Put the ring in its charging case and open the lid when entering pairing mode.")
-            TipRow(icon: "heart.text.square", title: "For heart rate", detail: "Wear the ring snugly, authorize Apple Health in Settings, and enable Write heart rate.")
-            TipRow(icon: "arrow.triangle.2.circlepath", title: "If pairing fails", detail: "Use Prepare ring for pairing and complete Samsung's official reset flow before scanning again.")
+            HStack {
+                CardTitle("Tips", systemImage: "lightbulb.fill")
+                Spacer()
+                Button("Open") { showingTips = true }
+                    .buttonStyle(.bordered)
+            }
+            Text("Learn how to get the most from your ring.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button { showingTips = true } label: {
+                HStack {
+                    Image(systemName: "lightbulb.fill")
+                        .foregroundStyle(.yellow)
+                    Text("View ring tips")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .buttonStyle(.plain)
         }
         .cardBackground()
     }
@@ -290,6 +315,231 @@ private struct TipRow: View {
                 Text(detail).font(.footnote).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+private struct TipsView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    VStack(spacing: 10) {
+                        ZStack {
+                            Circle()
+                                .fill(
+                                    RadialGradient(
+                                        colors: [.purple.opacity(0.42), .blue.opacity(0.18), .clear],
+                                        center: .center,
+                                        startRadius: 4,
+                                        endRadius: 160
+                                    )
+                                )
+                                .frame(width: 290, height: 230)
+                            RingRender(name: "RingTitaniumBlack.jpg", size: 210)
+                        }
+                        Text("Learn how to get the most from your ring.")
+                            .font(.title3.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    TipsFeatureCard(icon: "bolt.fill", title: "Battery", detail: "Keep the ring close to the iPhone for reliable syncing. Check the battery from the iRing home screen after the SAP session is ready.")
+                    TipsFeatureCard(icon: "moon.fill", title: "Sleep", detail: "Wear the ring consistently and keep it charged overnight. Sleep-history import is not available in iRing yet.")
+                    TipsFeatureCard(icon: "heart.fill", title: "Heart rate", detail: "Wear the ring snugly. Authorize Apple Health in Ring settings and enable Write heart rate to save live measurements.")
+                    TipsFeatureCard(icon: "hand.tap.fill", title: "Gestures", detail: "Gesture monitoring is optional. iRing records double-pinches locally; iOS does not provide Samsung's camera or alarm receivers.")
+                    TipsFeatureCard(icon: "antenna.radiowaves.left.and.right", title: "Connection", detail: "The ring may not appear in iOS Bluetooth Settings. iRing scans it directly through CoreBluetooth.")
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Ring finishes")
+                            .font(.headline)
+                        HStack(spacing: 6) {
+                            RingRender(name: "RingTitaniumBlack.jpg", size: 100)
+                            RingRender(name: "RingTitaniumSilver.jpg", size: 100)
+                            RingRender(name: "RingTitaniumGold.jpg", size: 100)
+                        }
+                        Text("The finish shown in the app follows the model/color information exposed by the ring when available.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+                .padding()
+            }
+            .background(Color.black)
+            .foregroundStyle(.white)
+            .navigationTitle("Tips")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct TipsFeatureCard: View {
+    let icon: String
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(Color.white.opacity(0.18), in: Circle())
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+private struct RingRender: View {
+    let name: String
+    let size: CGFloat
+
+    var body: some View {
+        if let image = UIImage(named: name) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: "circle.dashed.inset.filled")
+                .font(.system(size: size / 2))
+                .frame(width: size, height: size)
+        }
+    }
+}
+
+private struct SoftwareUpdateView: View {
+    @ObservedObject var manager: RingBLEManager
+    @Environment(\.dismiss) private var dismiss
+    @State private var isChecking = true
+    @State private var showAutoUpdate = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                VStack(spacing: 0) {
+                    Spacer()
+                    ZStack {
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [.red.opacity(0.42), .purple.opacity(0.30), .blue.opacity(0.18), .clear],
+                                    center: .center,
+                                    startRadius: 5,
+                                    endRadius: 220
+                                )
+                            )
+                            .frame(width: 420, height: 420)
+                        RingRender(name: manager.ringImageName, size: 230)
+                    }
+                    .frame(height: 390)
+                    if isChecking {
+                        ProgressView()
+                            .tint(.white)
+                            .padding(.bottom, 16)
+                        Text("Checking for updates…")
+                            .font(.title3)
+                    } else {
+                        Text(manager.fotaAvailable ? "Your software is up to date." : "Software update information unavailable.")
+                            .font(.title2.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal)
+                        Text("Version: \(manager.firmwareRevision == "—" ? "Unknown" : manager.firmwareRevision)")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 14)
+                    }
+                    Spacer()
+                    VStack(spacing: 12) {
+                        Button("Check again") {
+                            isChecking = true
+                            manager.checkForSoftwareUpdate()
+                            finishChecking()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.white)
+                        .foregroundStyle(.black)
+                        Button("Auto update") { showAutoUpdate = true }
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.bottom, 28)
+                }
+            }
+            .navigationTitle("Ring software update")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .onAppear {
+                manager.checkForSoftwareUpdate()
+                finishChecking()
+            }
+            .sheet(isPresented: $showAutoUpdate) {
+                AutoUpdateView()
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func finishChecking() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            isChecking = false
+        }
+    }
+}
+
+private struct AutoUpdateView: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("iRing.autoUpdatePolicy") private var autoUpdatePolicy = "Wi-Fi only"
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("Updates will be installed when your ring is in the case.")
+                }
+                Section {
+                    ForEach(["Never", "Wi-Fi only", "Wi-Fi or mobile data"], id: \.self) { option in
+                        Button {
+                            autoUpdatePolicy = option
+                        } label: {
+                            HStack {
+                                Image(systemName: autoUpdatePolicy == option ? "largecircle.fill.circle" : "circle")
+                                Text(option)
+                                Spacer()
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
+            }
+            .navigationTitle("Auto update")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -316,6 +566,7 @@ private struct HeartRateCard: View {
 private struct SettingsView: View {
     @ObservedObject var manager: RingBLEManager
     @ObservedObject var healthKit: HealthKitManager
+    @Binding var showingSoftwareUpdate: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -374,7 +625,7 @@ private struct SettingsView: View {
                     LabeledContent("Current firmware", value: unavailableValue(manager.firmwareRevision))
                     LabeledContent("FOTA service", value: manager.fotaAvailable ? "Detected" : "Not exposed")
                     Button {
-                        manager.checkForSoftwareUpdate()
+                        showingSoftwareUpdate = true
                     } label: {
                         Label("Check for software updates", systemImage: "arrow.clockwise")
                     }
