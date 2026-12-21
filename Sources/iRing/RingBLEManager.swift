@@ -43,6 +43,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     private var lastPinchSequence: Data?
     private var batteryRequestedAfterGestureEnable = false
     private var sapHandshakeSent = false
+    private var batteryRequestID = 0
 
     override init() {
         super.init()
@@ -85,7 +86,15 @@ final class RingBLEManager: NSObject, ObservableObject {
         // Channel 11 message 3 is the battery-sync request used by the ring's
         // current firmware. Message 2 is a related settings request and may be
         // silently ignored even though it has appeared in older captures.
+        batteryRequestID += 1
+        let requestID = batteryRequestID
         write(Data([0x0b, 0x0b, 0x03]), description: "battery request")
+        scheduleBatteryFallback(requestID: requestID,
+                                value: Data([0x0b, 0x0b, 0x03, 0x20, 0x01]),
+                                after: 0.75)
+        scheduleBatteryFallback(requestID: requestID,
+                                value: Data([0x0b, 0x0b, 0x02]),
+                                after: 1.50)
     }
 
     func retryNotifications() {
@@ -178,6 +187,7 @@ final class RingBLEManager: NSObject, ObservableObject {
         status = foundBattery
             ? "Battery updated to \(batteryLevel ?? 0)%."
             : "Battery response received without a percentage; see Settings → Debug."
+        if foundBattery { batteryRequestID += 1 }
     }
 }
 
@@ -390,6 +400,15 @@ extension RingBLEManager: CBPeripheralDelegate {
         }
     }
 
+    private func scheduleBatteryFallback(requestID: Int, value: Data, after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self,
+                  self.isConnected,
+                  self.batteryLevel == nil || self.batteryRequestID == requestID else { return }
+            self.write(value, description: "battery fallback request")
+        }
+    }
+
     private func parseIdentityStrings(from value: Data) {
         for text in value.printableASCIIStrings {
             if text.localizedCaseInsensitiveContains("Samsung Electronics") {
@@ -398,8 +417,10 @@ extension RingBLEManager: CBPeripheralDelegate {
                 deviceName = text
                 ringModel = "Galaxy Ring"
                 updateRingAppearance(using: text)
+            } else if text.localizedCaseInsensitiveContains("WWU") {
+                firmwareRevision = text
             } else if text.hasPrefix("SM-") ||
-                        (text.first == "Q" && text.count >= 4 && text.dropFirst().allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }) {
+                        (text.first == "Q" && text.count == 4 && text.dropFirst().allSatisfy { $0.isNumber }) {
                 modelNumber = text
             }
         }
