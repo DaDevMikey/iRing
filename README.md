@@ -45,6 +45,8 @@ Working:
 - Device Information Service discovery for model and firmware fields
 - SAP hello/session negotiation and DATA-channel readiness
 - Opt-in heart-rate writes to Apple Health from standard `180D/2A37` notifications
+- Tips section with pairing, proximity, heart-rate, and recovery guidance
+- Safe FOTA-service discovery and current-firmware/update-status reporting
 - Consumer-style manager UI with protocol diagnostics under Settings → Debug
 
 Not included yet:
@@ -52,6 +54,8 @@ Not included yet:
 - Health and sleep synchronization
 - Firmware update and device settings commands
 - Verified destructive ring reset command
+
+The software-update screen currently performs discovery/status reporting only. It does not download, verify, install, or reboot for firmware updates.
 
 The reset screen is intentionally a safe pairing-preparation flow, not a factory reset. Unknown frames are logged rather than sent or interpreted speculatively.
 
@@ -80,6 +84,10 @@ If setup fails, make sure the ring is not still connected to another phone, repe
 ## HealthKit
 
 Open Ring settings → Apple Health → Authorize Apple Health, then enable Write heart rate. iRing writes samples derived from the ring's standard Heart Rate Measurement characteristic (`180D/2A37`) and tags them with the device name `Samsung Galaxy Ring`. It does not read existing Health data and does not request background delivery yet.
+
+### If Apple Health says the entitlement is missing
+
+The project includes `iRing.entitlements`, references it through `entitlementsPath` in `xtool.yml`, and includes both HealthKit privacy strings. The installed signature must still contain `com.apple.developer.healthkit`; an IPA re-signed by a sideloader with a free or non-HealthKit provisioning profile can remove or reject that entitlement. Use a signing team/App ID with HealthKit enabled, rebuild or re-sign without stripping entitlements, and reinstall. The Apple Health prompt cannot succeed until the installed signature and provisioning profile both contain the capability.
 
 ## Release checklist
 
