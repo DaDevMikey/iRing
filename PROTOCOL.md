@@ -58,15 +58,26 @@ These are separate from features still under research: historical health synchro
 
 CoreBluetooth performs the BLE link encryption/bonding when the protected characteristic is accessed. A successful CCCD subscription means the iPhone has an authenticated BLE link. That is distinct from Samsung's higher-level Accessory Protocol session, which is not yet fully mapped here.
 
-## Capture plan
+## Evidence-based capture plan
 
-Future captures should label:
+The old capture list was too broad and made already-confirmed behavior look like open research. The current evidence split is:
 
-1. Android app launch and ring connection
-2. Wear-state changes
-3. Battery refresh
-4. Device-information/settings reads
-5. Firmware/version checks
-6. Health/sleep sync
+### Confirmed and implemented
 
-Only frames observed in a capture or confirmed by decompiled code should be promoted into command definitions.
+- BLE bond/security, GATT discovery, DATA notification subscription, and the SAP hello/session startup sequence.
+- Battery refresh and TLV percentage decoding.
+- Wear-state subscription/refresh and removed/on-finger decoding.
+- Gesture enable/disable acknowledgements and pinch sequence deduplication.
+- Standard live heart-rate notification parsing.
+- Device Information reads when the ring exposes the relevant characteristic.
+
+These flows only need regression captures if a new ring firmware behaves differently.
+
+### Still requiring targeted captures
+
+1. **Health history:** capture Samsung Health sync while the ring has new records. Label channel 10 requests, responses, record timestamps, fragmentation, and record types. Do not promote the public RFC's channel/opcode table into iRing without matching bytes from our ring.
+2. **Firmware update:** capture only the preflight phase in Galaxy Wearable: version query, FOTA service discovery, update metadata, and the user's explicit start action. Stop before sending firmware blocks unless the image source, signature/CRC rules, resume behavior, and recovery path are documented.
+3. **Device settings:** capture one setting at a time and correlate the UI change with the exact request/response. Unknown settings writes remain disabled.
+4. **Reset:** capture Samsung's official reset flow separately. Do not guess between the conflicting public debug/reset identifiers or send a reset frame in iRing until the exact target, confirmation, and post-reset behavior are verified.
+
+For every future capture, record ring model/firmware, whether the ring is in the case, the initiating UI action, ATT writes/notifications, and the resulting state change. Only observed frames or decompiled code tied to that action should become command definitions.
