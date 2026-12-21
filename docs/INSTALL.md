@@ -4,7 +4,7 @@
 
 iRing is an experimental native iOS companion for the Samsung Galaxy Ring. It uses CoreBluetooth directly; it does not depend on Samsung's Android services and it does not require the ring to appear in iOS Settings → Bluetooth.
 
-The first release covers BLE pairing, SAP session startup, battery, device information, wear-state refresh, and optional local gesture monitoring. Apple Health, HealthKit writes, historical health synchronization, firmware updates, and Samsung camera/alarm actions are not included yet.
+The current release covers BLE pairing, SAP session startup, battery, device information, wear-state refresh, optional local gesture monitoring, and opt-in live heart-rate writes to Apple Health. Historical health synchronization, firmware installation, and Samsung camera/alarm actions are not included yet.
 
 ## Install with iLoader
 
@@ -18,7 +18,7 @@ The release artifact is `iRing.ipa`. The exact iLoader labels can vary by versio
 6. On the iPhone, if required, open Settings → General → VPN & Device Management and trust the developer profile.
 7. Launch iRing and allow Bluetooth access.
 
-If iLoader reports a signing or provisioning error, that is an Apple signing issue rather than a BLE protocol issue. The same IPA can be installed with another supported sideloader, but it still needs a valid signing path.
+If iLoader reports a signing or provisioning error, that is an Apple signing issue rather than a BLE protocol issue. The same IPA can be installed with another supported sideloader, but it still needs a valid signing path. For HealthKit, the signing team/App ID must have the HealthKit capability; free or non-HealthKit re-signing can strip `com.apple.developer.healthkit` even when the IPA was built with the entitlement file.
 
 ## First-time setup
 
