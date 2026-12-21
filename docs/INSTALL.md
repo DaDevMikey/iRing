@@ -88,4 +88,4 @@ PATH="$HOME/.local/share/swiftly/toolchains/6.4.4/usr/bin:$PATH" \
 xtool dev build --configuration release --ipa
 ```
 
-The result is `xtool/iRing.ipa`. The repository does not contain proprietary Samsung renders or signing credentials.
+The result is `xtool/iRing.ipa`. The repository includes the three ring renders used by the app and banner; it does not contain signing credentials or the proprietary app icon.
