@@ -1,6 +1,6 @@
 # iRing
 
-![iRing repository banner](docs/banner.png)
+![iRing repository banner](docs/banner.svg)
 
 Native iOS companion for the Samsung Galaxy Ring, built with SwiftUI and CoreBluetooth and compiled on Linux with SwiftPM and [xtool](https://xtool.sh/).
 
