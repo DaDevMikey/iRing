@@ -6,6 +6,10 @@
 	<string>iRing</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>iRing uses Bluetooth to connect to and read data from your Samsung Galaxy Ring.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>iRing uses Apple Health to show the heart-rate measurements you choose to save from your ring.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>iRing saves heart-rate measurements from your Samsung Galaxy Ring when you enable Apple Health writes.</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
