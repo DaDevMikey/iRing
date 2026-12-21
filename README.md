@@ -14,9 +14,9 @@ The GPL generally requires source availability to recipients of distributed bina
 
 ## Current status
 
-## First release scope (v0.1.0)
+## Current release scope
 
-This first release is focused on reliable BLE setup and basic ring control. It does not include HealthKit, Apple Health writes, health-history synchronization, firmware updates, or automatic Samsung camera/alarm actions. Heart-rate parsing remains in the protocol layer for future testing, but health features are intentionally not part of the release UI.
+The current build covers reliable BLE setup, SAP session startup, basic ring control, and the first HealthKit integration. It writes live heart-rate samples only after explicit authorization and an opt-in setting. It does not include health-history synchronization, sleep/SpO2/steps mapping, firmware updates, or automatic Samsung camera/alarm actions.
 
 See [the installation guide](docs/INSTALL.md) for IPA/iLoader setup and [the architecture guide](docs/ARCHITECTURE.md) for the complete connection, autoconnect, SAP, GATT, and frame-handling details.
 
@@ -41,17 +41,19 @@ Working:
 - Write-without-response on `63e30bad-4206-4596-839f-e47cbf7a4b5d`
 - Standard Battery Service reads (`180F/2A19`) with custom battery-command fallback
 - Gesture enable/disable and pinch notification decoding
+- Wear-state subscription and refresh (`0b 0b 34 37 00/01`)
 - Device Information Service discovery for model and firmware fields
+- SAP hello/session negotiation and DATA-channel readiness
+- Opt-in heart-rate writes to Apple Health from standard `180D/2A37` notifications
 - Consumer-style manager UI with protocol diagnostics under Settings → Debug
 
-Not included in v0.1.0:
+Not included yet:
 
-- Samsung app-layer session/SAP authentication beyond the BLE bond
-- Apple Health / HealthKit integration
 - Health and sleep synchronization
 - Firmware update and device settings commands
+- Verified destructive ring reset command
 
-Wear-state frames and heart-rate parsing are retained as experimental protocol support, but are not presented as a supported health feature in this release.
+The reset screen is intentionally a safe pairing-preparation flow, not a factory reset. Unknown frames are logged rather than sent or interpreted speculatively.
 
 Unknown frames are logged rather than sent or interpreted speculatively.
 
@@ -75,9 +77,13 @@ iRing deliberately does not send an undocumented factory-reset opcode. CoreBluet
 
 If setup fails, make sure the ring is not still connected to another phone, repeat the official reset/pairing flow, and keep the case close to the iPhone while scanning.
 
+## HealthKit
+
+Open Ring settings → Apple Health → Authorize Apple Health, then enable Write heart rate. iRing writes samples derived from the ring's standard Heart Rate Measurement characteristic (`180D/2A37`) and tags them with the device name `Samsung Galaxy Ring`. It does not read existing Health data and does not request background delivery yet.
+
 ## Release checklist
 
-Release artifacts contain the signed `xtool/iRing.ipa`. The release notes repeat the iLoader installation steps, the Bluetooth permission requirement, the official Samsung pairing/reset prerequisite, and the v0.1.0 limitation that HealthKit is not included. Do not publish Samsung's proprietary render assets from the repository; local builds use researcher-provided assets when available.
+Release artifacts contain the signed `xtool/iRing.ipa`. The release notes repeat the iLoader installation steps, Bluetooth and HealthKit permission requirements, and the official Samsung pairing/reset prerequisite. Do not publish Samsung's proprietary render assets from the repository; local builds use researcher-provided assets when available.
 
 ## Protocol notes
 
