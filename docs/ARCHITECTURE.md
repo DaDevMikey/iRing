@@ -10,6 +10,8 @@
 - The overview, connection, battery, and gesture cards expose supported controls.
 - Settings contains pairing preparation, reconnect/autoconnect controls, and a Debug screen.
 - Debug shows the last raw incoming packet, discovered services, session state, and standard Device Information values.
+- The Tips page uses local researcher-provided ring renders and explains supported pairing, battery, heart-rate, gesture, and connection behavior.
+- The Software Update window presents Samsung-style update status, current firmware, and auto-update preference UI while keeping FOTA writes disabled.
 
 `RingBLEManager.swift` is the CoreBluetooth and protocol layer:
 
