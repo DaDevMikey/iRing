@@ -44,6 +44,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     @Published private(set) var lastPinchTimestamp: Date?
     @Published private(set) var lastRawLog = "—"
     @Published private(set) var discoveredDevices: [RingDeviceCandidate] = []
+    @Published private(set) var pairingRecoveryMessage: String?
 
     private var central: CBCentralManager!
     private var peripheral: CBPeripheral?
@@ -72,6 +73,7 @@ final class RingBLEManager: NSObject, ObservableObject {
         disconnect(clearSelection: false)
         discoveredDevices = []
         scanPeripherals.removeAll()
+        pairingRecoveryMessage = nil
         status = "Scanning for a Galaxy Ring…"
         central.scanForPeripherals(
             // The ring may expose the DATA service only after connection and
@@ -124,6 +126,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     /// is sent here.
     func prepareForPairing() {
         disconnect()
+        pairingRecoveryMessage = nil
         status = "Ready for pairing: place the ring in its charging case and use the official pairing flow."
     }
 
@@ -318,6 +321,7 @@ extension RingBLEManager: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        pairingRecoveryMessage = nil
         isConnected = true
         isReady = false
         sessionState = "BLE connected; SAP session not negotiated"
@@ -331,6 +335,13 @@ extension RingBLEManager: CBCentralManagerDelegate {
         }
         peripheral.delegate = self
         peripheral.discoverServices(nil)
+    }
+
+    func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        isConnected = false
+        isReady = false
+        sessionState = "Pairing required"
+        reportPairingError(error, prefix: "Could not connect")
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
@@ -424,7 +435,7 @@ extension RingBLEManager: CBPeripheralDelegate {
             let detail = error?.localizedDescription ?? "the ring did not enable notifications"
             isReady = false
             sessionState = "BLE connected, but characteristic authentication failed"
-            status = "Could not subscribe to ring notifications: \(detail)"
+            reportPairingError(error, prefix: "Could not subscribe to ring notifications: \(detail)")
             return
         }
         isReady = false
@@ -617,6 +628,24 @@ extension RingBLEManager: CBPeripheralDelegate {
         } else {
             ringColor = "Titanium Black"
             ringImageName = "RingTitaniumBlack"
+        }
+    }
+
+    private func reportPairingError(_ error: Error?, prefix: String) {
+        let nsError = error as NSError?
+        // CoreBluetooth reports stale-bond failures using several adjacent
+        // CBError codes depending on whether the failure occurs at connect or
+        // characteristic security negotiation.
+        let pairingFailureCodes: Set<Int> = [15, 16, 17, 18]
+        let isPairingFailure = nsError.map { pairingFailureCodes.contains($0.code) } ?? false
+        let mentionsSecurity = nsError?.localizedDescription.localizedCaseInsensitiveContains("encrypt") == true
+            || nsError?.localizedDescription.localizedCaseInsensitiveContains("auth") == true
+        if isPairingFailure || mentionsSecurity {
+            pairingRecoveryMessage = "The iPhone and ring do not share a usable encryption bond. Forget/remove the ring on the phone that currently owns it, use Samsung's official ring reset/pairing flow in the charging case, then scan again in iRing."
+            status = "Encryption is insufficient. Prepare the ring for pairing, then scan again."
+        } else {
+            pairingRecoveryMessage = nil
+            status = prefix
         }
     }
 }
