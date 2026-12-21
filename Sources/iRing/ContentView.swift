@@ -4,15 +4,15 @@ import UIKit
 struct ContentView: View {
     @StateObject private var manager = RingBLEManager()
     @State private var showingSettings = false
+    @State private var showingSetup = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    RingOverviewCard(manager: manager)
+                    RingOverviewCard(manager: manager, showingSetup: $showingSetup)
                     ConnectionCard(manager: manager)
                     BatteryCard(manager: manager)
-                    HeartRateCard(manager: manager)
                     GestureCard(manager: manager)
                 }
                 .padding(.horizontal)
@@ -32,12 +32,16 @@ struct ContentView: View {
             .sheet(isPresented: $showingSettings) {
                 SettingsView(manager: manager)
             }
+            .sheet(isPresented: $showingSetup) {
+                SetupView(manager: manager)
+            }
         }
     }
 }
 
 private struct RingOverviewCard: View {
     @ObservedObject var manager: RingBLEManager
+    @Binding var showingSetup: Bool
 
     var body: some View {
         VStack(spacing: 14) {
@@ -61,7 +65,12 @@ private struct RingOverviewCard: View {
                     .foregroundStyle(manager.isReady ? .green : .secondary)
             }
             Button {
-                manager.isConnected ? manager.disconnect() : manager.scanAndConnect()
+                if manager.isConnected {
+                    manager.disconnect()
+                } else {
+                    showingSetup = true
+                    manager.scanAndConnect()
+                }
             } label: {
                 Label(manager.isConnected ? "Disconnect" : "Connect",
                       systemImage: manager.isConnected ? "xmark" : "link")
@@ -72,6 +81,74 @@ private struct RingOverviewCard: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 22)
         .cardBackground()
+    }
+}
+
+private struct SetupView: View {
+    @ObservedObject var manager: RingBLEManager
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Label("Put the ring in its charging case and enable pairing mode.", systemImage: "battery.100.bolt")
+                    Text("iRing scans for the ring directly. It does not need to appear in iOS Bluetooth Settings first.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("Nearby rings") {
+                    if manager.discoveredDevices.isEmpty {
+                        Text("No ring found yet. Tap Scan and keep the case nearby.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(manager.discoveredDevices) { device in
+                            HStack {
+                                Image(systemName: "circle.dashed.inset.filled")
+                                    .foregroundStyle(.blue)
+                                VStack(alignment: .leading) {
+                                    Text(device.name).font(.headline)
+                                    Text("Signal \(device.rssi) dBm")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Connect") {
+                                    manager.connect(to: device.id)
+                                    dismiss()
+                                }
+                                .buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    Button {
+                        manager.scanAndConnect()
+                    } label: {
+                        Label("Scan again", systemImage: "arrow.clockwise")
+                    }
+                    Button("Stop scanning") { manager.stopScanning() }
+                }
+
+                Section {
+                    Text(manager.status)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Set up your ring")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel") {
+                        manager.stopScanning()
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -198,6 +275,17 @@ private struct SettingsView: View {
                     Button("Disconnect", role: .destructive) { manager.disconnect() }
                 }
                 Section {
+                    NavigationLink {
+                        PairingGuideView(manager: manager)
+                    } label: {
+                        Label("Prepare ring for pairing", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                } header: {
+                    Text("Pairing")
+                } footer: {
+                    Text("This safely disconnects iRing and explains the official reset flow. iOS cannot erase the ring's Bluetooth bond from an app.")
+                }
+                Section {
                     NavigationLink { DebugView(manager: manager) } label: {
                         Label("Debug information", systemImage: "ladybug")
                     }
@@ -210,6 +298,38 @@ private struct SettingsView: View {
                 ToolbarItem(placement: .topBarLeading) { Button("Done") { dismiss() } }
             }
         }
+    }
+}
+
+private struct PairingGuideView: View {
+    @ObservedObject var manager: RingBLEManager
+
+    var body: some View {
+        List {
+            Section {
+                Label("No ring data will be erased by iRing.", systemImage: "checkmark.shield")
+                    .foregroundStyle(.green)
+                Text("Samsung's official pairing/reset flow must release the existing phone bond. iRing does not send an unverified factory-reset command.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Before pairing another phone") {
+                Text("1. Disconnect iRing.")
+                Text("2. On the current Android phone, open Galaxy Wearable and remove or reset the ring using Samsung's own flow.")
+                Text("3. Put the ring in its charging case and enable pairing mode.")
+                Text("4. Return to iRing and choose Set up your ring, then select the ring from the scan results.")
+            }
+            Section {
+                Button("Disconnect and prepare") {
+                    manager.prepareForPairing()
+                }
+                .foregroundStyle(.red)
+            } footer: {
+                Text(manager.status)
+            }
+        }
+        .navigationTitle("Prepare for pairing")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
