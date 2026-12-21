@@ -19,7 +19,7 @@ struct ContentView: View {
                 .padding(.bottom, 28)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Galaxy Ring")
+            .navigationTitle("iRing")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showingSettings = true } label: {
@@ -55,9 +55,6 @@ private struct RingOverviewCard: View {
             }
             VStack(spacing: 4) {
                 Text(manager.ringModel).font(.title2.weight(.semibold))
-                Text(manager.ringColor)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
                 Text(manager.isReady ? "Connected" : "Not connected")
                     .font(.subheadline)
                     .foregroundStyle(manager.isReady ? .green : .secondary)
@@ -160,9 +157,9 @@ private struct SettingsView: View {
                 Section("Ring") {
                     LabeledContent("Device", value: manager.deviceName)
                     LabeledContent("Model", value: manager.ringModel)
-                    LabeledContent("Color", value: manager.ringColor)
-                    LabeledContent("Battery", value: manager.batteryLevel.map { "\($0)%" } ?? "Unknown")
-                    LabeledContent("Wear state", value: manager.wearState)
+                    LabeledContent("Color", value: unavailableValue(manager.ringColor))
+                    LabeledContent("Battery", value: manager.batteryLevel.map { "\($0)%" } ?? "Not available")
+                    LabeledContent("Wear state", value: unavailableValue(manager.wearState))
                     LabeledContent("Model number", value: unavailableValue(manager.modelNumber))
                     LabeledContent("Firmware", value: unavailableValue(manager.firmwareRevision))
                 }
@@ -245,7 +242,9 @@ private extension View {
 }
 
 private func unavailableValue(_ value: String) -> String {
-    value == "—" || value.isEmpty ? "Not exposed by the ring" : value
+    value == "—" || value.isEmpty || value.caseInsensitiveCompare("unknown") == .orderedSame
+        ? "Not exposed by the ring"
+        : value
 }
 
 #Preview { ContentView() }
