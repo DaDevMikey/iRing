@@ -1,0 +1,11 @@
+.build/
+.swiftpm/
+DerivedData/
+.bsp/
+xtool/
+*.xcuserstate
+artifacts/
+Resources/AppIcon.png
+*.ipa
+*.xip
+*.tar.gz
