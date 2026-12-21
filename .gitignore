@@ -8,9 +8,6 @@ artifacts/
 Resources/AppIcon.png
 Resources/RingTitaniumBlack.png
 Resources/RingTitaniumSilver.png
-Resources/RingTitaniumBlack.jpg
-Resources/RingTitaniumSilver.jpg
-Resources/RingTitaniumGold.jpg
 *.ipa
 *.xip
 *.tar.gz
