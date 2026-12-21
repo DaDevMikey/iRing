@@ -18,6 +18,8 @@ The GPL generally requires source availability to recipients of distributed bina
 
 This first release is focused on reliable BLE setup and basic ring control. It does not include HealthKit, Apple Health writes, health-history synchronization, firmware updates, or automatic Samsung camera/alarm actions. Heart-rate parsing remains in the protocol layer for future testing, but health features are intentionally not part of the release UI.
 
+See [the installation guide](docs/INSTALL.md) for IPA/iLoader setup and [the architecture guide](docs/ARCHITECTURE.md) for the complete connection, autoconnect, SAP, GATT, and frame-handling details.
+
 ### Install from an IPA
 
 1. Build `xtool/iRing.ipa` using the command below, or obtain the IPA from the release page.
@@ -31,6 +33,8 @@ The app scans as a CoreBluetooth central. The ring may not appear in iOS Setting
 Working:
 
 - BLE discovery and encrypted bonding through CoreBluetooth
+- First-launch setup wizard with explicit ring selection
+- Automatic reconnection to the remembered ring and detection of an already-connected ring
 - DATA service discovery: `00001b1b-0000-1000-8000-00805f9b34fb`
 - Characteristic selection by BLE properties rather than Samsung's historical TX/RX labels
 - Notification subscription on `797ae4e9-2e58-4fe8-b48d-b5c79599fb9b`
@@ -70,6 +74,10 @@ To move the ring from an Android phone, use Galaxy Wearable on that phone to rem
 iRing deliberately does not send an undocumented factory-reset opcode. CoreBluetooth also cannot erase the ring's bond from an iOS app, so a safe release must leave bond removal to Samsung's official pairing flow.
 
 If setup fails, make sure the ring is not still connected to another phone, repeat the official reset/pairing flow, and keep the case close to the iPhone while scanning.
+
+## Release checklist
+
+Release artifacts contain the signed `xtool/iRing.ipa`. The release notes repeat the iLoader installation steps, the Bluetooth permission requirement, the official Samsung pairing/reset prerequisite, and the v0.1.0 limitation that HealthKit is not included. Do not publish Samsung's proprietary render assets from the repository; local builds use researcher-provided assets when available.
 
 ## Protocol notes
 
