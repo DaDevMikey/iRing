@@ -12,6 +12,7 @@ struct ContentView: View {
                     RingOverviewCard(manager: manager)
                     ConnectionCard(manager: manager)
                     BatteryCard(manager: manager)
+                    HeartRateCard(manager: manager)
                     GestureCard(manager: manager)
                 }
                 .padding(.horizontal)
@@ -147,6 +148,26 @@ private struct GestureCard: View {
     }
 }
 
+private struct HeartRateCard: View {
+    @ObservedObject var manager: RingBLEManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                CardTitle("Heart rate", systemImage: "heart.fill")
+                Spacer()
+                Text(manager.heartRate.map { "\($0) BPM" } ?? "—")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(manager.heartRate == nil ? Color.secondary : Color.red)
+            }
+            Text("Live heart-rate notifications from the ring's standard Bluetooth service.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .cardBackground()
+    }
+}
+
 private struct SettingsView: View {
     @ObservedObject var manager: RingBLEManager
     @Environment(\.dismiss) private var dismiss
@@ -159,7 +180,16 @@ private struct SettingsView: View {
                     LabeledContent("Model", value: manager.ringModel)
                     LabeledContent("Color", value: unavailableValue(manager.ringColor))
                     LabeledContent("Battery", value: manager.batteryLevel.map { "\($0)%" } ?? "Not available")
-                    LabeledContent("Wear state", value: unavailableValue(manager.wearState))
+                    Button {
+                        manager.refreshWearState()
+                    } label: {
+                        HStack {
+                            LabeledContent("Wear state", value: unavailableValue(manager.wearState))
+                            Image(systemName: "arrow.clockwise")
+                                .foregroundStyle(.blue)
+                        }
+                    }
+                    .buttonStyle(.plain)
                     LabeledContent("Model number", value: unavailableValue(manager.modelNumber))
                     LabeledContent("Firmware", value: unavailableValue(manager.firmwareRevision))
                 }
