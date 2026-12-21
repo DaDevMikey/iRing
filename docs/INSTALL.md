@@ -41,6 +41,10 @@ After the ring reaches “Ready to use”:
 
 This release writes live heart-rate samples only. It does not import historical ring data, read existing Health data, or sync sleep, steps, SpO2, or stress.
 
+## Tips and software update screens
+
+The home screen's Tips entry opens a dedicated guide with ring renders and practical pairing, battery, heart-rate, gesture, and connection guidance. Ring settings → Software update opens a separate Samsung-style status window with the current firmware line, a check-again action, and an Auto update preference screen. The current build reports FOTA discovery only; it does not install firmware.
+
 After the first successful selection, iRing stores the CoreBluetooth peripheral identifier locally and enables automatic reconnection by default. It first asks iOS for that known peripheral, then checks peripherals already connected to iOS that expose the ring DATA service. If neither is available, it waits for the user to scan; it never silently chooses an unknown nearby ring.
 
 ## Moving the ring to another phone
