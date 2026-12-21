@@ -123,17 +123,17 @@ private struct GestureCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                CardTitle("Air gestures", systemImage: "hand.tap")
+                CardTitle("Gesture monitoring", systemImage: "hand.tap")
                 Spacer()
                 Text(manager.gesturesEnabled ? "On" : "Off")
                     .foregroundStyle(manager.gesturesEnabled ? .green : .secondary)
             }
-            Text("Use a double pinch to trigger actions while gestures are enabled.")
+            Text("Optional local monitoring for double-pinches. iOS does not provide Samsung's camera or alarm receivers, so iRing records the event instead of triggering those actions.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                Button("Turn on") { manager.enableGestures() }.buttonStyle(.borderedProminent)
-                Button("Turn off") { manager.disableGestures() }.buttonStyle(.bordered)
+                Button("Enable monitoring") { manager.enableGestures() }.buttonStyle(.borderedProminent)
+                Button("Disable monitoring") { manager.disableGestures() }.buttonStyle(.bordered)
             }
             .disabled(!manager.isReady)
             if let timestamp = manager.lastPinchTimestamp {
