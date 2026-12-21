@@ -71,7 +71,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     func disconnect() {
         central.stopScan()
         if let peripheral {
-            if isReady { disableGestures() }
+            if gesturesEnabled { disableGestures() }
             central.cancelPeripheralConnection(peripheral)
         }
         isReady = false
@@ -109,7 +109,7 @@ final class RingBLEManager: NSObject, ObservableObject {
     }
 
     func enableGestures() {
-        write(Data([0x16, 0x16, 0x00]), description: "enable gestures")
+        beginGestureEnable()
     }
 
     func disableGestures() {
@@ -383,9 +383,7 @@ extension RingBLEManager: CBPeripheralDelegate {
                 status = "SAP device information received."
             } else if value[2] == 0x43 {
                 sapControlAcknowledged = true
-                sessionState = "SAP session acknowledged; configuring channels"
-                status = "SAP session acknowledgement received."
-                beginGestureEnable()
+                finishSAPSetup()
             }
             return
         }
@@ -408,10 +406,20 @@ extension RingBLEManager: CBPeripheralDelegate {
                          after: 0.24, description: "SAP session configuration")
         scheduleSAPWrite(Data([0x01, 0x01, 0x02, 0x01, 0x01]),
                          after: 0.36, description: "SAP channel configuration")
+        scheduleSAPWrite(Data([0x0b, 0x0b, 0x34]),
+                         after: 0.48, description: "wear-state subscription")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.00) { [weak self] in
-            guard let self, self.isConnected, self.sapHandshakeSent, !self.gestureEnableSent else { return }
-            self.beginGestureEnable()
+            guard let self, self.isConnected, self.sapHandshakeSent, !self.isReady else { return }
+            self.finishSAPSetup()
         }
+    }
+
+    private func finishSAPSetup() {
+        guard isConnected, sapHandshakeSent else { return }
+        isReady = true
+        sessionState = "SAP session negotiated; DATA channel ready"
+        status = "SAP session ready; requesting battery…"
+        requestBattery()
     }
 
     private func beginGestureEnable() {
@@ -423,7 +431,7 @@ extension RingBLEManager: CBPeripheralDelegate {
             : "SAP session negotiated; requesting gestures"
         status = "Enabling gestures…"
         batteryRequestedAfterGestureEnable = true
-        enableGestures()
+        write(Data([0x16, 0x16, 0x00]), description: "enable gestures")
     }
 
     private func scheduleSAPWrite(_ value: Data, after delay: TimeInterval, description: String) {
