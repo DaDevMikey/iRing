@@ -5,6 +5,7 @@ struct ContentView: View {
     @StateObject private var manager = RingBLEManager()
     @State private var showingSettings = false
     @State private var showingSetup = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -33,7 +34,21 @@ struct ContentView: View {
                 SettingsView(manager: manager)
             }
             .sheet(isPresented: $showingSetup) {
-                SetupView(manager: manager)
+                SetupView(manager: manager, firstLaunch: !manager.hasCompletedInitialSetup)
+            }
+            .onAppear {
+                manager.start()
+                if !manager.hasCompletedInitialSetup {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        showingSetup = true
+                    }
+                }
+            }
+            .onChange(of: scenePhase) { phase in
+                if phase == .active { manager.appBecameActive() }
+            }
+            .onChange(of: manager.isReady) { ready in
+                if ready { showingSetup = false }
             }
         }
     }
@@ -86,11 +101,23 @@ private struct RingOverviewCard: View {
 
 private struct SetupView: View {
     @ObservedObject var manager: RingBLEManager
+    let firstLaunch: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
+                if firstLaunch {
+                    Section {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Welcome to iRing")
+                                .font(.title2.weight(.semibold))
+                            Text("This guided setup connects your iPhone directly to the ring, remembers the selected ring, and reconnects automatically when iOS already has it connected.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
                 Section {
                     Label("Put the ring in its charging case and enable pairing mode.", systemImage: "battery.100.bolt")
                     Text("iRing scans for the ring directly. It does not need to appear in iOS Bluetooth Settings first.")
@@ -276,6 +303,7 @@ private struct SettingsView: View {
                     LabeledContent("Firmware", value: unavailableValue(manager.firmwareRevision))
                 }
                 Section("Connection") {
+                    Toggle("Reconnect automatically", isOn: $manager.autoConnectEnabled)
                     Button("Reconnect") { manager.scanAndConnect() }
                     Button("Disconnect", role: .destructive) { manager.disconnect() }
                 }
