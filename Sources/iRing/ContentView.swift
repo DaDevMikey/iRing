@@ -7,7 +7,6 @@ struct ContentView: View {
     @State private var showingSettings = false
     @State private var showingSetup = false
     @State private var showingTips = false
-    @State private var showingSoftwareUpdate = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -35,16 +34,13 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showingSettings) {
-                SettingsView(manager: manager, healthKit: healthKit, showingSoftwareUpdate: $showingSoftwareUpdate)
+                SettingsView(manager: manager, healthKit: healthKit)
             }
             .sheet(isPresented: $showingSetup) {
                 SetupView(manager: manager, firstLaunch: !manager.hasCompletedInitialSetup)
             }
             .sheet(isPresented: $showingTips) {
                 TipsView()
-            }
-            .sheet(isPresented: $showingSoftwareUpdate) {
-                SoftwareUpdateView(manager: manager)
             }
             .onAppear {
                 manager.start()
@@ -73,19 +69,7 @@ private struct RingOverviewCard: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            ZStack {
-                Circle().fill(.thinMaterial).frame(width: 124, height: 124)
-                if let image = UIImage(named: manager.ringImageName) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .clipShape(Circle())
-                        .frame(width: 118, height: 118)
-                } else {
-                    Image(systemName: "circle.dashed.inset.filled")
-                        .font(.system(size: 76, weight: .thin))
-                }
-            }
+            HomeRingHero(manager: manager)
             VStack(spacing: 4) {
                 Text(manager.ringModel).font(.title2.weight(.semibold))
                 Text(manager.isReady ? "Connected" : "Not connected")
@@ -108,7 +92,45 @@ private struct RingOverviewCard: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 22)
-        .cardBackground()
+        .foregroundStyle(.white)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+private struct HomeRingHero: View {
+    @ObservedObject var manager: RingBLEManager
+    @State private var floating = false
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [.purple.opacity(0.38), .blue.opacity(0.18), .clear],
+                        center: .center,
+                        startRadius: 6,
+                        endRadius: 150
+                    )
+                )
+                .frame(width: 280, height: 220)
+            if let image = UIImage(named: manager.ringImageName) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 220, height: 220)
+                    .shadow(color: .black.opacity(0.8), radius: 16, y: 12)
+                    .offset(y: floating ? -8 : 8)
+            } else {
+                Image(systemName: "circle.dashed.inset.filled")
+                    .font(.system(size: 90, weight: .thin))
+            }
+        }
+        .frame(height: 230)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
+                floating = true
+            }
+        }
     }
 }
 
@@ -326,19 +348,6 @@ private struct TipsView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     VStack(spacing: 10) {
-                        ZStack {
-                            Circle()
-                                .fill(
-                                    RadialGradient(
-                                        colors: [.purple.opacity(0.42), .blue.opacity(0.18), .clear],
-                                        center: .center,
-                                        startRadius: 4,
-                                        endRadius: 160
-                                    )
-                                )
-                                .frame(width: 290, height: 230)
-                            RingRender(name: "RingTitaniumBlack.jpg", size: 210)
-                        }
                         Text("Learn how to get the most from your ring.")
                             .font(.title3.weight(.semibold))
                             .multilineTextAlignment(.center)
@@ -351,21 +360,6 @@ private struct TipsView: View {
                     TipsFeatureCard(icon: "hand.tap.fill", title: "Gestures", detail: "Gesture monitoring is optional. iRing records double-pinches locally; iOS does not provide Samsung's camera or alarm receivers.")
                     TipsFeatureCard(icon: "antenna.radiowaves.left.and.right", title: "Connection", detail: "The ring may not appear in iOS Bluetooth Settings. iRing scans it directly through CoreBluetooth.")
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Ring finishes")
-                            .font(.headline)
-                        HStack(spacing: 6) {
-                            RingRender(name: "RingTitaniumBlack.jpg", size: 100)
-                            RingRender(name: "RingTitaniumSilver.jpg", size: 100)
-                            RingRender(name: "RingTitaniumGold.jpg", size: 100)
-                        }
-                        Text("The finish shown in the app follows the model/color information exposed by the ring when available.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(18)
-                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 .padding()
             }
@@ -428,6 +422,8 @@ private struct SoftwareUpdateView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isChecking = true
     @State private var showAutoUpdate = false
+    @State private var ringFloating = false
+    @State private var resultMessage = "Checking for updates…"
 
     var body: some View {
         NavigationStack {
@@ -447,6 +443,7 @@ private struct SoftwareUpdateView: View {
                             )
                             .frame(width: 420, height: 420)
                         RingRender(name: manager.ringImageName, size: 230)
+                            .offset(y: ringFloating ? -8 : 8)
                     }
                     .frame(height: 390)
                     if isChecking {
@@ -456,7 +453,7 @@ private struct SoftwareUpdateView: View {
                         Text("Checking for updates…")
                             .font(.title3)
                     } else {
-                        Text(manager.fotaAvailable ? "Your software is up to date." : "Software update information unavailable.")
+                        Text(resultMessage)
                             .font(.title2.weight(.semibold))
                             .multilineTextAlignment(.center)
                             .padding(.horizontal)
@@ -492,6 +489,9 @@ private struct SoftwareUpdateView: View {
             .onAppear {
                 manager.checkForSoftwareUpdate()
                 finishChecking()
+                withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
+                    ringFloating = true
+                }
             }
             .sheet(isPresented: $showAutoUpdate) {
                 AutoUpdateView()
@@ -503,6 +503,7 @@ private struct SoftwareUpdateView: View {
     private func finishChecking() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
             isChecking = false
+            resultMessage = "Software update not available."
         }
     }
 }
@@ -566,7 +567,7 @@ private struct HeartRateCard: View {
 private struct SettingsView: View {
     @ObservedObject var manager: RingBLEManager
     @ObservedObject var healthKit: HealthKitManager
-    @Binding var showingSoftwareUpdate: Bool
+    @State private var showingSoftwareUpdate = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -659,6 +660,9 @@ private struct SettingsView: View {
             .navigationTitle("Ring settings")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button("Done") { dismiss() } }
+            }
+            .fullScreenCover(isPresented: $showingSoftwareUpdate) {
+                SoftwareUpdateView(manager: manager)
             }
         }
     }
