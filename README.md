@@ -95,7 +95,7 @@ The project includes `iRing.entitlements`, references it through `entitlementsPa
 
 ## Release checklist
 
-Release artifacts contain the signed `xtool/iRing.ipa`. The release notes repeat the iLoader installation steps, Bluetooth and HealthKit permission requirements, and the official Samsung pairing/reset prerequisite. Do not publish Samsung's proprietary render assets from the repository; local builds use researcher-provided assets when available.
+Release artifacts contain the signed `xtool/iRing.ipa`. The release notes repeat the iLoader installation steps, Bluetooth and HealthKit permission requirements, and the official Samsung pairing/reset prerequisite. The tracked ring renders are included for the app and README banner; signing credentials and the proprietary app icon are never included.
 
 ## Protocol notes
 
@@ -119,7 +119,7 @@ The local build can import the ring render from a user-provided Ring Manager APK
 ./scripts/import_ring_icon.sh /path/to/ringplugin.apk
 ```
 
-The extracted Samsung asset is intentionally ignored from Git because it is proprietary. The script keeps the build reproducible for a researcher who has the APK locally without redistributing Samsung artwork.
+The app's black, silver, and gold ring renders are tracked under `Resources/` and are bundled automatically by `xtool`; a fresh clone does not need a separate render download. The extracted app icon remains ignored because it is proprietary, and can still be imported locally with the script above.
 
 ## Related work
 
